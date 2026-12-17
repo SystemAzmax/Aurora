@@ -883,4 +883,23 @@
     <value>再起動できませんでした（{0}）。アプリを閉じて、もう一度開いてください。</value>
     <comment>{0}: 理由</comment>
   </data>
+  <data name="HideWallpaper" xml:space="preserve">
+    <value>壁紙を隠す</value>
+  </data>
+  <data name="ShowWallpaper" xml:space="preserve">
+    <value>壁紙を表示する</value>
+  </data>
+  <data name="OperationHideWallpaper" xml:space="preserve">
+    <value>壁紙の非表示</value>
+  </data>
+  <data name="OperationShowWallpaper" xml:space="preserve">
+    <value>壁紙の再表示</value>
+  </data>
+  <data name="TrayToolTipHiddenFormat" xml:space="preserve">
+    <value>{0}（壁紙を隠しています）</value>
+    <comment>{0}: アプリ名</comment>
+  </data>
+  <data name="ScheduleWallpaperHidden" xml:space="preserve">
+    <value>壁紙を隠しているため、自動切り替えを止めています（トレイのメニューの「壁紙を表示する」で戻せます。ここで切り替えた壁紙は、戻したときに表示します）</value>
+  </data>
 </root>

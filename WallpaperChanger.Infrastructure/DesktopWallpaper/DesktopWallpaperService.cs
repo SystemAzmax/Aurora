@@ -35,4 +35,7 @@ internal sealed class DesktopWallpaperService(DesktopWallpaperComHost comHost) :
         // 単色背景の場合は空文字列が返る
         return string.IsNullOrEmpty(path) ? null : path;
     }
+
+    public Task SetWallpaperEnabledAsync(bool enabled, CancellationToken cancellationToken = default) =>
+        _comHost.InvokeAsync(wallpaper => wallpaper.Enable(enabled), cancellationToken);
 }

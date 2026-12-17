@@ -409,7 +409,9 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
     public string PauseButtonText => IsPaused ? Strings.Resume : Strings.Pause;
 
-    public string ScheduleStatusText => IsPaused
+    public string ScheduleStatusText => _scheduler.IsWallpaperHidden
+        ? Strings.ScheduleWallpaperHidden
+        : IsPaused
         ? Strings.SchedulePaused
         : _scheduler.Hold switch
         {

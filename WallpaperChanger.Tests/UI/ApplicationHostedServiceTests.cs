@@ -18,6 +18,7 @@ public class ApplicationHostedServiceTests
     private readonly IMonitorConfigurationWatcher _watcher = Substitute.For<IMonitorConfigurationWatcher>();
     private readonly IActivationRequestListener _activation = Substitute.For<IActivationRequestListener>();
     private readonly IAppearanceService _appearance = Substitute.For<IAppearanceService>();
+    private readonly IGlobalHotkeyService _hotkey = Substitute.For<IGlobalHotkeyService>();
     private readonly FakeTimeProvider _time = new();
 
     [Fact]
@@ -59,6 +60,34 @@ public class ApplicationHostedServiceTests
         await settings.UpdateAsync(s => s with { Theme = AppTheme.Light }, TestContext.Current.CancellationToken);
 
         await WaitUntilAsync(() => _appearance.ReceivedCalls().Any(c => Equals(c.GetArguments()[0], AppTheme.Light)));
+    }
+
+    [Fact]
+    public async Task 起動時にショートカットキーを登録し終了時に解く()
+    {
+        ApplicationHostedService sut = Create(new AppSettings());
+        await sut.StartAsync(TestContext.Current.CancellationToken);
+
+        _hotkey.Received(1).Register();
+
+        await sut.StopAsync(TestContext.Current.CancellationToken);
+        _hotkey.Received(1).Unregister();
+    }
+
+    [Fact]
+    public async Task 壁紙を隠したまま終了していれば起動時に隠し直す()
+    {
+        await StartAsync(new AppSettings { IsWallpaperHidden = true });
+
+        await _scheduler.Received(1).HideWallpaperAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task 壁紙を隠していなければ起動時に何もしない()
+    {
+        await StartAsync(new AppSettings());
+
+        await _scheduler.DidNotReceive().HideWallpaperAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -250,6 +279,7 @@ public class ApplicationHostedServiceTests
         _watcher,
         _activation,
         _appearance,
+        _hotkey,
         new InlineUiDispatcher(),
         _time,
         NullLogger<ApplicationHostedService>.Instance);

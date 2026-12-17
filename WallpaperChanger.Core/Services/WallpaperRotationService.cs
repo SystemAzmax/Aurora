@@ -37,6 +37,12 @@ public sealed partial class WallpaperRotationService : IWallpaperRotationService
     /// </summary>
     private readonly HashSet<string> _fittedSingleImageMonitors = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// 壁紙を隠している間に選んだ、モニターごとの壁紙のファイル。表示に戻すときに設定する。
+    /// _gate の内側でのみ読み書きする。
+    /// </summary>
+    private readonly Dictionary<string, string> _deferredWallpapers = new(StringComparer.OrdinalIgnoreCase);
+
     // 以下は _gate の内側でのみ読み書きする
     private bool _historiesLoaded;
     private int _savedHistoryVersion;
@@ -142,7 +148,69 @@ public sealed partial class WallpaperRotationService : IWallpaperRotationService
         }
     }
 
+    public async Task SetWallpaperVisibleAsync(bool visible, CancellationToken cancellationToken = default)
+    {
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (!visible)
+            {
+                await _wallpaperService.SetWallpaperEnabledAsync(false, cancellationToken).ConfigureAwait(false);
+                LogWallpaperHidden();
+                return;
+            }
+
+            await _wallpaperService.SetWallpaperEnabledAsync(true, cancellationToken).ConfigureAwait(false);
+
+            // 画像の表示を戻しただけでは、隠す前の壁紙に戻らないことがあるため、モニターごとに設定し直す。
+            // 隠している間に選んだ壁紙があれば、それを設定する
+            IReadOnlyList<MonitorInfo> monitors = await _monitorService.GetMonitorsAsync(cancellationToken).ConfigureAwait(false);
+            foreach (MonitorInfo monitor in monitors)
+            {
+                string? path = _deferredWallpapers.GetValueOrDefault(monitor.Id)
+                    ?? await _wallpaperService.GetWallpaperAsync(monitor.Id, cancellationToken).ConfigureAwait(false);
+                if (path is null)
+                {
+                    continue;
+                }
+
+                try
+                {
+                    await _wallpaperService.SetWallpaperAsync(monitor.Id, path, cancellationToken).ConfigureAwait(false);
+                }
+                catch (FileNotFoundException)
+                {
+                    // 隠す前の壁紙のファイルが消えている。次の切り替えで新しい壁紙になる
+                    LogShownWallpaperMissing(monitor.DisplayName);
+                }
+            }
+
+            _deferredWallpapers.Clear();
+            LogWallpaperShown(monitors.Count);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
     public void Dispose() => _gate.Dispose();
+
+    /// <summary>
+    /// 壁紙を Windows に設定する。壁紙を隠している間は設定せず、表示に戻すときのために覚えておく
+    /// （設定すると、隠した壁紙が表示されてしまうため）。
+    /// </summary>
+    private Task SetOrDeferWallpaperAsync(string monitorId, string wallpaperPath, CancellationToken cancellationToken)
+    {
+        if (_settingsService.Current.IsWallpaperHidden)
+        {
+            _deferredWallpapers[monitorId] = wallpaperPath;
+            return Task.CompletedTask;
+        }
+
+        _deferredWallpapers.Remove(monitorId);
+        return _wallpaperService.SetWallpaperAsync(monitorId, wallpaperPath, cancellationToken);
+    }
 
     /// <param name="action">スパンでないモニター 1 台ずつに行う処理。</param>
     /// <param name="spanAction">スパンに参加するモニター（接続中のすべて）にまとめて 1 回行う処理。</param>
@@ -495,7 +563,7 @@ public sealed partial class WallpaperRotationService : IWallpaperRotationService
             ? selection.Images[0]!
             : await ComposeAsync(monitor, selection, settings, cancellationToken).ConfigureAwait(false);
 
-        await _wallpaperService.SetWallpaperAsync(monitor.Id, wallpaperPath, cancellationToken).ConfigureAwait(false);
+        await SetOrDeferWallpaperAsync(monitor.Id, wallpaperPath, cancellationToken).ConfigureAwait(false);
         if (singleImageFit is null)
         {
             _fittedSingleImageMonitors.Remove(monitor.Id);
@@ -625,7 +693,7 @@ public sealed partial class WallpaperRotationService : IWallpaperRotationService
         foreach (MonitorInfo monitor in monitors)
         {
             string wallpaperPath = paths[monitor.Id];
-            await _wallpaperService.SetWallpaperAsync(monitor.Id, wallpaperPath, cancellationToken).ConfigureAwait(false);
+            await SetOrDeferWallpaperAsync(monitor.Id, wallpaperPath, cancellationToken).ConfigureAwait(false);
             _fittedSingleImageMonitors.Remove(monitor.Id);
             WallpaperChanged?.Invoke(this, new WallpaperChangedEventArgs(monitor.Id, wallpaperPath, selection));
         }
@@ -737,6 +805,15 @@ public sealed partial class WallpaperRotationService : IWallpaperRotationService
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "履歴の画像が見つからない、または表示しない画像に指定されたためスキップします: {Images}")]
     private partial void LogHistoryImageUnavailable(IReadOnlyList<string?> images);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "壁紙を隠しました")]
+    private partial void LogWallpaperHidden();
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "表示に戻す壁紙のファイルが見つかりません: {Monitor}")]
+    private partial void LogShownWallpaperMissing(string monitor);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "壁紙を表示に戻しました（モニター {Count} 台）")]
+    private partial void LogWallpaperShown(int count);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "壁紙の変更に失敗しました: {Monitor}")]
     private partial void LogMonitorChangeFailed(Exception exception, string monitor);

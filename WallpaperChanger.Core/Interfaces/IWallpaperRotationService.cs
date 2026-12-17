@@ -51,6 +51,13 @@ public interface IWallpaperRotationService
     Task<IReadOnlyList<CurrentWallpaper>> GetCurrentWallpapersAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// 壁紙を表示するかを切り替える。
+    /// 隠している間（<see cref="AppSettings.IsWallpaperHidden"/>）の切り替えは、画像を選んで履歴に残すが、Windows には設定しない。
+    /// 表示に戻すときに、その画像をまとめて設定する。設定の <see cref="AppSettings.IsWallpaperHidden"/> は先に変えておく。
+    /// </summary>
+    Task SetWallpaperVisibleAsync(bool visible, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// モニターの ID が変わったとき（接続先のポートを変えたときなど）に、前の ID の履歴を新しい ID に移す。
     /// 新しい ID で既に切り替えていれば、その履歴を残して何もしない。
     /// </summary>

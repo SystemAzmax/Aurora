@@ -18,6 +18,12 @@ public sealed record AppSettings
     /// <summary>自動切り替えを一時停止しているか。</summary>
     public bool IsPaused { get; init; }
 
+    /// <summary>
+    /// 壁紙を隠しているか（デスクトップを Windows の背景色だけにし、自動切り替えも止める）。
+    /// アプリを終了しても、表示に戻すまで隠したままにする。
+    /// </summary>
+    public bool IsWallpaperHidden { get; init; }
+
     /// <summary>画面・通知の表示言語。変更はアプリの再起動後に反映する。</summary>
     public AppLanguage Language { get; init; } = AppLanguage.System;
 

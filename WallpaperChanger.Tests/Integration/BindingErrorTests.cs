@@ -49,7 +49,8 @@ public sealed class BindingErrorTests
         ]);
         using var viewModel = new TrayIconViewModel(
             rotation, scheduler, new InMemorySettingsService(), Substitute.For<ISettingsWindowService>(), Substitute.For<IFolderLauncher>(),
-            Substitute.For<IHostApplicationLifetime>(), new InlineUiDispatcher(), TimeProvider.System, NullLogger<TrayIconViewModel>.Instance);
+            Substitute.For<IHostApplicationLifetime>(), Substitute.For<IGlobalHotkeyService>(), new InlineUiDispatcher(), TimeProvider.System,
+            NullLogger<TrayIconViewModel>.Instance);
 
         using (var tray = new TrayIconService(viewModel))
         {

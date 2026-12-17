@@ -813,4 +813,22 @@
   <data name="RestartFailedFormat" xml:space="preserve">
     <value>Couldn't restart ({0}). Close the app and open it again.</value>
   </data>
+  <data name="HideWallpaper" xml:space="preserve">
+    <value>Hide wallpaper</value>
+  </data>
+  <data name="ShowWallpaper" xml:space="preserve">
+    <value>Show wallpaper</value>
+  </data>
+  <data name="OperationHideWallpaper" xml:space="preserve">
+    <value>hide the wallpaper</value>
+  </data>
+  <data name="OperationShowWallpaper" xml:space="preserve">
+    <value>show the wallpaper</value>
+  </data>
+  <data name="TrayToolTipHiddenFormat" xml:space="preserve">
+    <value>{0} (wallpaper hidden)</value>
+  </data>
+  <data name="ScheduleWallpaperHidden" xml:space="preserve">
+    <value>Automatic changes are stopped while the wallpaper is hidden (select "Show wallpaper" in the tray menu to show it again; wallpapers you change here appear then)</value>
+  </data>
 </root>

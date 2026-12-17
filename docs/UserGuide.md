@@ -176,11 +176,16 @@ Right-click the tray icon to open the following menu.
 | Refresh all wallpapers | Reloads the wallpaper folders and picks new wallpapers for all monitors |
 | Don't show this image | Choose a shown image to stop using it as a wallpaper and replace it with another image (you can undo this in "Hidden images" in Settings) |
 | Open image location | Choose a shown image to open File Explorer with the image selected |
+| Hide wallpaper / Show wallpaper | Hides the wallpaper so that the desktop shows only the Windows background color. Automatic changes also stop while it's hidden, and the item changes to "Show wallpaper". You can also press Ctrl+Alt+H to hide or show it |
 | Pause / Resume | Stops automatic changes. While paused, the item changes to "Resume" |
 | Settings | Opens the Settings window |
 | Exit | Exits the app |
 
 For a monitor with tiles, "Don't show this image" and "Open image location" let you choose a tile first, then the image.
+
+If you exit the app or restart your PC while the wallpaper is hidden, it stays hidden the next time the app starts.
+While it's hidden, the items that change wallpapers, such as "Next wallpaper", aren't available. Wallpapers you change in Settings appear when you show the wallpaper again.
+If another app uses Ctrl+Alt+H, the shortcut key doesn't work (the key isn't shown in the menu). Use the tray menu instead.
 
 ## 4. Troubleshooting
 

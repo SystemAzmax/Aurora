@@ -12,6 +12,7 @@ A multi-monitor wallpaper changer for Windows 10 / 11. It runs in the notificati
 - Selection: Random or In order
 - Change interval: 1 minute to 24 hours
 - Tray menu commands: Next wallpaper, Previous wallpaper, Refresh all wallpapers, Pause, Don't show this image, and Open image location
+- Hide the wallpaper for a while so that the desktop shows only the Windows background color (automatic changes also stop; use the tray menu or Ctrl+Alt+H)
 - Waits to change wallpapers automatically while a full-screen app is running or while on battery power (each can be turned off in Settings)
 - Copy the settings of a previous monitor, for example to a new monitor
 - Start automatically with Windows

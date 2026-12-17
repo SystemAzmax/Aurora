@@ -10,4 +10,9 @@ public interface IWallpaperService
 
     /// <summary>指定モニターに現在設定されている壁紙のパスを取得する。未設定の場合は null。</summary>
     Task<string?> GetWallpaperAsync(string monitorId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 壁紙の画像を表示するかを切り替える。表示しない間、デスクトップは Windows の背景色だけになる。
+    /// </summary>
+    Task SetWallpaperEnabledAsync(bool enabled, CancellationToken cancellationToken = default);
 }

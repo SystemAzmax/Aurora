@@ -27,6 +27,7 @@ public sealed partial class WallpaperScheduler : IWallpaperScheduler, IDisposabl
     private Task? _loopTask;
     private TimeSpan _interval;
     private volatile bool _isPaused;
+    private volatile bool _isWallpaperHidden;
     private volatile AutoChangeHold _hold;
     private bool _disposed;
 
@@ -45,6 +46,7 @@ public sealed partial class WallpaperScheduler : IWallpaperScheduler, IDisposabl
 
         _interval = settingsService.Current.Interval;
         _isPaused = settingsService.Current.IsPaused;
+        _isWallpaperHidden = settingsService.Current.IsWallpaperHidden;
         _settingsService.SettingsChanged += OnSettingsChanged;
     }
 
@@ -62,6 +64,8 @@ public sealed partial class WallpaperScheduler : IWallpaperScheduler, IDisposabl
     }
 
     public bool IsPaused => _isPaused;
+
+    public bool IsWallpaperHidden => _isWallpaperHidden;
 
     public AutoChangeHold Hold => _hold;
 
@@ -90,6 +94,7 @@ public sealed partial class WallpaperScheduler : IWallpaperScheduler, IDisposabl
             AppSettings settings = _settingsService.Current;
             _interval = settings.Interval;
             _isPaused = settings.IsPaused;
+            _isWallpaperHidden = settings.IsWallpaperHidden;
             _stopCts = new CancellationTokenSource();
             CancellationToken stopToken = _stopCts.Token;
             _loopTask = Task.Run(() => RunLoopAsync(stopToken), CancellationToken.None);
@@ -139,6 +144,19 @@ public sealed partial class WallpaperScheduler : IWallpaperScheduler, IDisposabl
 
     public Task ResumeAsync(CancellationToken cancellationToken = default) =>
         _settingsService.UpdateAsync(s => s with { IsPaused = false }, cancellationToken);
+
+    public async Task HideWallpaperAsync(CancellationToken cancellationToken = default)
+    {
+        // 先に設定を変え、この後に始まる切り替えが壁紙を設定しない（表示しない）ようにしてから隠す
+        await _settingsService.UpdateAsync(s => s with { IsWallpaperHidden = true }, cancellationToken).ConfigureAwait(false);
+        await _rotationService.SetWallpaperVisibleAsync(false, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task ShowWallpaperAsync(CancellationToken cancellationToken = default)
+    {
+        await _settingsService.UpdateAsync(s => s with { IsWallpaperHidden = false }, cancellationToken).ConfigureAwait(false);
+        await _rotationService.SetWallpaperVisibleAsync(true, cancellationToken).ConfigureAwait(false);
+    }
 
     public Task<WallpaperChangeResult> ChangeNowAsync(CancellationToken cancellationToken = default)
     {
@@ -194,7 +212,8 @@ public sealed partial class WallpaperScheduler : IWallpaperScheduler, IDisposabl
                 {
                     while (await timer.WaitForNextTickAsync(linkedCts.Token).ConfigureAwait(false))
                     {
-                        if (_isPaused)
+                        // 壁紙を隠している間も切り替えない
+                        if (_isPaused || _isWallpaperHidden)
                         {
                             continue;
                         }
@@ -322,21 +341,24 @@ public sealed partial class WallpaperScheduler : IWallpaperScheduler, IDisposabl
     {
         bool intervalChanged;
         bool pauseChanged;
+        bool hiddenChanged;
         lock (_gate)
         {
             intervalChanged = _interval != settings.Interval;
             pauseChanged = _isPaused != settings.IsPaused;
+            hiddenChanged = _isWallpaperHidden != settings.IsWallpaperHidden;
             _interval = settings.Interval;
             _isPaused = settings.IsPaused;
+            _isWallpaperHidden = settings.IsWallpaperHidden;
         }
 
-        if (!intervalChanged && !pauseChanged)
+        if (!intervalChanged && !pauseChanged && !hiddenChanged)
         {
             return;
         }
 
-        // 間隔変更時と再開時は、そこから 1 間隔待つ
-        if (intervalChanged || !settings.IsPaused)
+        // 間隔変更時と再開時（壁紙を表示に戻したときを含む）は、そこから 1 間隔待つ
+        if (intervalChanged || (pauseChanged && !settings.IsPaused) || (hiddenChanged && !settings.IsWallpaperHidden))
         {
             ResetTimer();
         }

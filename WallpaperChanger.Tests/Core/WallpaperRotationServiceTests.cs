@@ -53,6 +53,31 @@ public sealed class WallpaperRotationServiceTests : IDisposable
         await _wallpaper.DidNotReceive().SetWallpaperAsync("MON2", Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
+    // ---- 壁紙を隠す ----
+
+    [Fact]
+    public async Task 壁紙を隠している間は設定せず表示に戻すときに設定する()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        _wallpaper.GetWallpaperAsync("MON1", Arg.Any<CancellationToken>()).Returns(Images[0]);
+        _wallpaper.GetWallpaperAsync("MON2", Arg.Any<CancellationToken>()).Returns(Images[2]);
+        await _settings.UpdateAsync(s => s with { IsWallpaperHidden = true }, ct);
+        await _sut.SetWallpaperVisibleAsync(false, ct);
+
+        await _sut.NextAsync("MON1", ct);
+
+        await _wallpaper.Received(1).SetWallpaperEnabledAsync(false, Arg.Any<CancellationToken>());
+        await _wallpaper.DidNotReceive().SetWallpaperAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+
+        await _settings.UpdateAsync(s => s with { IsWallpaperHidden = false }, ct);
+        await _sut.SetWallpaperVisibleAsync(true, ct);
+
+        // 隠している間に選んだ壁紙と、隠す前の壁紙を設定し直す
+        await _wallpaper.Received(1).SetWallpaperEnabledAsync(true, Arg.Any<CancellationToken>());
+        await _wallpaper.Received(1).SetWallpaperAsync("MON1", Images[1], Arg.Any<CancellationToken>());
+        await _wallpaper.Received(1).SetWallpaperAsync("MON2", Images[2], Arg.Any<CancellationToken>());
+    }
+
     [Fact]
     public async Task モニター未指定なら全モニターを変更する()
     {

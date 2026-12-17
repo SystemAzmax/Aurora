@@ -74,6 +74,31 @@ public sealed class WallpaperSchedulerTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task 壁紙を隠している間は変更せず表示に戻すと間隔経過で変更する()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        _sut.Start();
+        await WaitForTimerAsync();
+
+        await _sut.HideWallpaperAsync(ct);
+        _time.Advance(TimeSpan.FromMinutes(30));
+        await Task.Delay(100, ct);
+
+        Assert.True(_sut.IsWallpaperHidden);
+        Assert.True(_settings.Current.IsWallpaperHidden);
+        Assert.Equal(0, _nextCount);
+        await _rotation.Received(1).SetWallpaperVisibleAsync(false, Arg.Any<CancellationToken>());
+
+        await _sut.ShowWallpaperAsync(ct);
+        await _rotation.Received(1).SetWallpaperVisibleAsync(true, Arg.Any<CancellationToken>());
+        Assert.False(_settings.Current.IsWallpaperHidden);
+
+        await WaitForTimerAsync();
+        _time.Advance(TimeSpan.FromMinutes(10));
+        await _changed.Task.WaitAsync(WaitTimeout, ct);
+    }
+
+    [Fact]
     public async Task 再開後は間隔経過で変更する()
     {
         await _settings.UpdateAsync(s => s with { IsPaused = true }, TestContext.Current.CancellationToken);

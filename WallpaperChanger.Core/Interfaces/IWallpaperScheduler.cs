@@ -13,6 +13,9 @@ public interface IWallpaperScheduler : IAsyncDisposable
     /// <summary>一時停止中か。</summary>
     bool IsPaused { get; }
 
+    /// <summary>壁紙を隠しているか。隠している間は自動で切り替えない。</summary>
+    bool IsWallpaperHidden { get; }
+
     /// <summary>現在の切り替え間隔。</summary>
     TimeSpan Interval { get; }
 
@@ -22,7 +25,7 @@ public interface IWallpaperScheduler : IAsyncDisposable
     /// </summary>
     AutoChangeHold Hold { get; }
 
-    /// <summary>一時停止状態、間隔、切り替えを待っている理由が変化したときに発生する。</summary>
+    /// <summary>一時停止状態、壁紙を隠しているか、間隔、切り替えを待っている理由が変化したときに発生する。</summary>
     event EventHandler? StateChanged;
 
     /// <summary>定期実行を開始する。</summary>
@@ -36,6 +39,16 @@ public interface IWallpaperScheduler : IAsyncDisposable
 
     /// <summary>自動切り替えを再開する（状態は設定に保存される）。</summary>
     Task ResumeAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 壁紙を隠し、デスクトップを Windows の背景色だけにする。自動切り替えも止める（状態は設定に保存される）。
+    /// </summary>
+    Task HideWallpaperAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 隠した壁紙を表示に戻し、自動切り替えを再開する（一時停止していなければ）。そこから 1 間隔待って切り替える。
+    /// </summary>
+    Task ShowWallpaperAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
     /// 即時に次の壁紙へ切り替え、次回の自動切り替えまでの待ち時間をリセットする。

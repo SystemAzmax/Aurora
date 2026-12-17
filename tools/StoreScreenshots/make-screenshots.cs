@@ -424,9 +424,18 @@ internal sealed class ScreenshotMaker(App app, string outDir, bool light, bool e
         scheduler.Interval.Returns(TimeSpan.FromMinutes(30));
         var rotation = Substitute.For<IWallpaperRotationService>();
         rotation.GetCurrentWallpapersAsync(Arg.Any<CancellationToken>()).Returns(current);
+
+        // メニューに「壁紙を隠す」のショートカットキーを出す
+        static IGlobalHotkeyService Hotkey()
+        {
+            var hotkey = Substitute.For<IGlobalHotkeyService>();
+            hotkey.IsRegistered.Returns(true);
+            hotkey.GestureText.Returns("Ctrl+Alt+H");
+            return hotkey;
+        }
         using var viewModel = new TrayIconViewModel(
             rotation, scheduler, new MemorySettingsService(new AppSettings()), Substitute.For<ISettingsWindowService>(),
-            Substitute.For<IFolderLauncher>(), Substitute.For<IHostApplicationLifetime>(), new ImmediateDispatcher(),
+            Substitute.For<IFolderLauncher>(), Substitute.For<IHostApplicationLifetime>(), Hotkey(), new ImmediateDispatcher(),
             TimeProvider.System, NullLogger<TrayIconViewModel>.Instance);
         await viewModel.RefreshShownImagesCommand.ExecuteAsync(null);
 

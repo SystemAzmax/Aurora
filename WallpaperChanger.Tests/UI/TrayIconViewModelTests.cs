@@ -17,6 +17,7 @@ public sealed class TrayIconViewModelTests : IDisposable
     private readonly IWallpaperScheduler _scheduler = Substitute.For<IWallpaperScheduler>();
     private readonly ISettingsWindowService _settingsWindow = Substitute.For<ISettingsWindowService>();
     private readonly IHostApplicationLifetime _lifetime = Substitute.For<IHostApplicationLifetime>();
+    private readonly IGlobalHotkeyService _hotkey = Substitute.For<IGlobalHotkeyService>();
     private readonly IFolderLauncher _folderLauncher = Substitute.For<IFolderLauncher>();
     private readonly InMemorySettingsService _settings = new();
     private readonly FakeTimeProvider _time = new();
@@ -30,11 +31,47 @@ public sealed class TrayIconViewModelTests : IDisposable
         _rotation.PreviousAsync(Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(Result(WallpaperChangeStatus.Changed));
         _rotation.ReplaceExcludedImagesAsync(Arg.Any<CancellationToken>()).Returns(Result(WallpaperChangeStatus.Changed));
         _sut = new TrayIconViewModel(
-            _rotation, _scheduler, _settings, _settingsWindow, _folderLauncher, _lifetime, new InlineUiDispatcher(), _time,
+            _rotation, _scheduler, _settings, _settingsWindow, _folderLauncher, _lifetime, _hotkey, new InlineUiDispatcher(), _time,
             NullLogger<TrayIconViewModel>.Instance);
     }
 
     public void Dispose() => _sut.Dispose();
+
+    [Fact]
+    public async Task 壁紙を隠す項目で隠し隠している間は切り替えの項目を押せない()
+    {
+        await _sut.ToggleWallpaperHiddenCommand.ExecuteAsync(null);
+        await _scheduler.Received(1).HideWallpaperAsync(Arg.Any<CancellationToken>());
+
+        _scheduler.IsWallpaperHidden.Returns(true);
+        _scheduler.StateChanged += Raise.Event();
+
+        Assert.True(_sut.IsWallpaperHidden);
+        Assert.Equal("壁紙を表示する", _sut.HideWallpaperMenuHeader);
+        Assert.False(_sut.NextWallpaperCommand.CanExecute(null));
+        Assert.EndsWith("（壁紙を隠しています）", _sut.ToolTipText, StringComparison.Ordinal);
+
+        await _sut.ToggleWallpaperHiddenCommand.ExecuteAsync(null);
+        await _scheduler.Received(1).ShowWallpaperAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ショートカットキーで壁紙を隠す()
+    {
+        _hotkey.Pressed += Raise.Event();
+
+        await _scheduler.Received(1).HideWallpaperAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public void ショートカットキーを登録できたときだけメニューにキーを添える()
+    {
+        _hotkey.GestureText.Returns("Ctrl+Alt+H");
+        Assert.Equal(string.Empty, _sut.HideWallpaperGestureText);
+
+        _hotkey.IsRegistered.Returns(true);
+        Assert.Equal("Ctrl+Alt+H", _sut.HideWallpaperGestureText);
+    }
 
     [Fact]
     public async Task 次の壁紙は即時変更を実行する()

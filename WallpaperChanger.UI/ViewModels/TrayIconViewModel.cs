@@ -29,6 +29,7 @@ public sealed partial class TrayIconViewModel : ObservableObject, IDisposable
     private readonly ISettingsWindowService _settingsWindowService;
     private readonly IFolderLauncher _folderLauncher;
     private readonly IHostApplicationLifetime _applicationLifetime;
+    private readonly IGlobalHotkeyService _hotkey;
     private readonly IUiDispatcher _uiDispatcher;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<TrayIconViewModel> _logger;
@@ -46,6 +47,7 @@ public sealed partial class TrayIconViewModel : ObservableObject, IDisposable
         ISettingsWindowService settingsWindowService,
         IFolderLauncher folderLauncher,
         IHostApplicationLifetime applicationLifetime,
+        IGlobalHotkeyService hotkey,
         IUiDispatcher uiDispatcher,
         TimeProvider timeProvider,
         ILogger<TrayIconViewModel> logger)
@@ -56,13 +58,16 @@ public sealed partial class TrayIconViewModel : ObservableObject, IDisposable
         _settingsWindowService = settingsWindowService ?? throw new ArgumentNullException(nameof(settingsWindowService));
         _folderLauncher = folderLauncher ?? throw new ArgumentNullException(nameof(folderLauncher));
         _applicationLifetime = applicationLifetime ?? throw new ArgumentNullException(nameof(applicationLifetime));
+        _hotkey = hotkey ?? throw new ArgumentNullException(nameof(hotkey));
         _uiDispatcher = uiDispatcher ?? throw new ArgumentNullException(nameof(uiDispatcher));
         _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
         IsPaused = _scheduler.IsPaused;
+        IsWallpaperHidden = _scheduler.IsWallpaperHidden;
         ShownImages = [];
         _scheduler.StateChanged += OnSchedulerStateChanged;
+        _hotkey.Pressed += OnHotkeyPressed;
         _rotationService.ProgressChanged += OnProgressChanged;
     }
 
@@ -76,8 +81,23 @@ public sealed partial class TrayIconViewModel : ObservableObject, IDisposable
 
     public string PauseMenuHeader => IsPaused ? Strings.Resume : Strings.Pause;
 
+    /// <summary>壁紙を隠しているか。隠している間は、メニューから壁紙を切り替えられない。</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HideWallpaperMenuHeader))]
+    [NotifyPropertyChangedFor(nameof(ToolTipText))]
+    [NotifyCanExecuteChangedFor(
+        nameof(NextWallpaperCommand), nameof(PreviousWallpaperCommand), nameof(RefreshAllWallpapersCommand), nameof(ExcludeImageCommand))]
+    public partial bool IsWallpaperHidden { get; set; }
+
+    public string HideWallpaperMenuHeader => IsWallpaperHidden ? Strings.ShowWallpaper : Strings.HideWallpaper;
+
+    /// <summary>「壁紙を隠す」に添えて出すショートカットキー。登録できなかったときは出さない。</summary>
+    public string HideWallpaperGestureText => _hotkey.IsRegistered ? _hotkey.GestureText : string.Empty;
+
     public string ToolTipText => ChangeProgressText is { } progress
         ? $"{AppName}\n{progress}"
+        : IsWallpaperHidden
+            ? Localizer.Format(Strings.TrayToolTipHiddenFormat, AppName)
         : IsPaused
             ? Localizer.Format(Strings.TrayToolTipPausedFormat, AppName)
             : _scheduler.Hold switch
@@ -133,6 +153,7 @@ public sealed partial class TrayIconViewModel : ObservableObject, IDisposable
     {
         _scheduler.StateChanged -= OnSchedulerStateChanged;
         _rotationService.ProgressChanged -= OnProgressChanged;
+        _hotkey.Pressed -= OnHotkeyPressed;
     }
 
     [RelayCommand(CanExecute = nameof(CanChangeWallpaper))]
@@ -144,7 +165,7 @@ public sealed partial class TrayIconViewModel : ObservableObject, IDisposable
     [RelayCommand(CanExecute = nameof(CanChangeWallpaper))]
     private Task RefreshAllWallpapersAsync() => ChangeFromMenuAsync(Strings.OperationRefreshAllWallpapers, () => _scheduler.RefreshNowAsync());
 
-    private bool CanChangeWallpaper() => !IsChangingWallpaper;
+    private bool CanChangeWallpaper() => !IsChangingWallpaper && !IsWallpaperHidden;
 
     /// <summary>画像を表示しない画像に加え、その画像を表示しているマス（1 枚表示ならモニター）を別の画像に差し替える。</summary>
     [RelayCommand(CanExecute = nameof(CanChangeWallpaper))]
@@ -316,6 +337,13 @@ public sealed partial class TrayIconViewModel : ObservableObject, IDisposable
             IsPaused ? Strings.OperationResume : Strings.OperationPause,
             () => IsPaused ? _scheduler.ResumeAsync() : _scheduler.PauseAsync());
 
+    /// <summary>壁紙を隠す、または表示に戻す（トレイのメニューとショートカットキーから）。</summary>
+    [RelayCommand]
+    private Task ToggleWallpaperHiddenAsync() =>
+        ExecuteSafelyAsync(
+            IsWallpaperHidden ? Strings.OperationShowWallpaper : Strings.OperationHideWallpaper,
+            () => IsWallpaperHidden ? _scheduler.ShowWallpaperAsync() : _scheduler.HideWallpaperAsync());
+
     [RelayCommand]
     private void ShowSettings() => _settingsWindowService.Show();
 
@@ -343,8 +371,20 @@ public sealed partial class TrayIconViewModel : ObservableObject, IDisposable
         await _uiDispatcher.InvokeAsync(() =>
         {
             IsPaused = _scheduler.IsPaused;
+            IsWallpaperHidden = _scheduler.IsWallpaperHidden;
             OnPropertyChanged(nameof(ToolTipText));
         });
+
+    private void OnHotkeyPressed(object? sender, EventArgs e)
+    {
+        // 押し続けたり続けて押したりしても、前の切り替えが終わるまでは受け付けない
+        if (ToggleWallpaperHiddenCommand.IsRunning)
+        {
+            return;
+        }
+
+        ToggleWallpaperHiddenCommand.Execute(null);
+    }
 
     private async void OnProgressChanged(object? sender, WallpaperChangeProgressEventArgs e) =>
         await _uiDispatcher.InvokeAsync(() => ChangeProgressText = WallpaperChangeMessages.DescribeProgress(e));

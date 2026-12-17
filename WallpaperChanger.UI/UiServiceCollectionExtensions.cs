@@ -25,6 +25,7 @@ public static class UiServiceCollectionExtensions
         services.AddSingleton<ITrayIconService, TrayIconService>();
         services.AddSingleton<ISettingsWindowService, SettingsWindowService>();
         services.AddSingleton<IAppearanceService, AppearanceService>();
+        services.AddSingleton<IGlobalHotkeyService, GlobalHotkeyService>();
 
         services.AddTransient<IFolderPickerService, FolderPickerService>();
         services.AddTransient<IImagePreviewLoader, ImagePreviewLoader>();

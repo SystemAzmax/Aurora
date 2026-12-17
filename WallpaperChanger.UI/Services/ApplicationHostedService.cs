@@ -10,10 +10,11 @@ namespace WallpaperChanger.UI.Services;
 
 /// <summary>
 /// アプリケーションの起動・終了手順をまとめる。
-/// 起動: 設定読み込み → 表示言語とテーマの反映 → 自動起動の登録パス更新 → トレイ表示（設定ファイルを読めなかった場合は通知）
+/// 起動: 設定読み込み → 表示言語とテーマの反映 → 自動起動の登録パス更新 → ショートカットキーの登録 → トレイ表示（設定ファイルを読めなかった場合は通知）
+///       → 壁紙を隠したまま終了していれば、隠し直す
 ///       → 自動切り替え・モニター構成の監視開始（フォルダ未登録なら設定画面を表示）
 ///       → 2 つ目に起動されたときの要求の受け付け開始（設定画面を前面に出す）
-/// 終了: 要求の受け付け停止 → モニター構成の監視・自動切り替え停止 → 設定画面とトレイアイコンの破棄
+/// 終了: 要求の受け付け停止・ショートカットキーの登録解除 → モニター構成の監視・自動切り替え停止 → 設定画面とトレイアイコンの破棄
 /// </summary>
 /// <remarks>
 /// モニター構成の監視は、始められるまで間隔を空けて再試行し、その間も起動処理を進める。
@@ -28,6 +29,7 @@ internal sealed partial class ApplicationHostedService(
     IMonitorConfigurationWatcher monitorWatcher,
     IActivationRequestListener activationRequestListener,
     IAppearanceService appearanceService,
+    IGlobalHotkeyService hotkeyService,
     IUiDispatcher uiDispatcher,
     TimeProvider timeProvider,
     ILogger<ApplicationHostedService> logger) : IHostedService, IDisposable
@@ -46,6 +48,7 @@ internal sealed partial class ApplicationHostedService(
     private readonly IMonitorConfigurationWatcher _monitorWatcher = monitorWatcher ?? throw new ArgumentNullException(nameof(monitorWatcher));
     private readonly IActivationRequestListener _activationRequestListener = activationRequestListener ?? throw new ArgumentNullException(nameof(activationRequestListener));
     private readonly IAppearanceService _appearanceService = appearanceService ?? throw new ArgumentNullException(nameof(appearanceService));
+    private readonly IGlobalHotkeyService _hotkeyService = hotkeyService ?? throw new ArgumentNullException(nameof(hotkeyService));
     private readonly IUiDispatcher _uiDispatcher = uiDispatcher ?? throw new ArgumentNullException(nameof(uiDispatcher));
     private readonly TimeProvider _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
     private readonly ILogger<ApplicationHostedService> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
@@ -68,6 +71,9 @@ internal sealed partial class ApplicationHostedService(
         await _uiDispatcher.InvokeAsync(() =>
         {
             _appearanceService.ApplyTheme(_settingsService.Current.Theme);
+
+            // トレイのメニューにキーを添えるため、トレイを表示する前に登録する
+            _hotkeyService.Register();
             _trayIconService.Show();
         }).ConfigureAwait(false);
 
@@ -78,6 +84,12 @@ internal sealed partial class ApplicationHostedService(
         if (_settingsService.LoadWarning is { } warning)
         {
             await _uiDispatcher.InvokeAsync(() => _trayIconService.ShowNotification(Strings.AppName, warning)).ConfigureAwait(false);
+        }
+
+        // 隠したまま終了していた場合、Windows の設定で壁紙が表示に戻っていることがあるため、隠し直す
+        if (_settingsService.Current.IsWallpaperHidden)
+        {
+            await HideWallpaperAgainAsync(cancellationToken).ConfigureAwait(false);
         }
 
         _scheduler.Start();
@@ -114,6 +126,19 @@ internal sealed partial class ApplicationHostedService(
 
     public void Dispose() => _stoppingCts.Dispose();
 
+    private async Task HideWallpaperAgainAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _scheduler.HideWallpaperAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // 隠せなくても、アプリは動き続けられる（トレイのメニューから隠し直せる）
+            LogHideWallpaperFailed(ex);
+        }
+    }
+
     private async void OnSettingsChanged(object? sender, AppSettings settings)
     {
         try
@@ -139,6 +164,7 @@ internal sealed partial class ApplicationHostedService(
         await _scheduler.StopAsync().ConfigureAwait(false);
         await _uiDispatcher.InvokeAsync(() =>
         {
+            _hotkeyService.Unregister();
             _settingsWindowService.Close();
             _trayIconService.Dispose();
         }).ConfigureAwait(false);
@@ -240,6 +266,9 @@ internal sealed partial class ApplicationHostedService(
 
     [LoggerMessage(Level = LogLevel.Error, Message = "2 つ目の起動に合わせて設定画面を表示できませんでした")]
     private partial void LogActivationFailed(Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "起動時に壁紙を隠し直せませんでした")]
+    private partial void LogHideWallpaperFailed(Exception exception);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "テーマを反映できませんでした")]
     private partial void LogApplyThemeFailed(Exception exception);
