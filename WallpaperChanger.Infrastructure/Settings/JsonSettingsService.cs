@@ -102,10 +102,21 @@ internal sealed partial class JsonSettingsService : ISettingsService, IDisposabl
 
         string fullPath = Path.GetFullPath(filePath);
 
-        // 書き込み途中で失敗しても、前に書き出したファイルを壊さないよう、一時ファイルに書いてから置き換える
-        string tempPath = fullPath + ".tmp";
-        await SerializeToFileAsync(tempPath, Current, cancellationToken).ConfigureAwait(false);
-        File.Move(tempPath, fullPath, overwrite: true);
+        // 書き込み途中で失敗しても、前に書き出したファイルを壊さないよう、一時ファイルに書いてから置き換える。
+        // 書き出し先は利用者が選んだフォルダなので、そこにある利用者のファイルを上書きしないよう、
+        // 一時ファイルの名前に乱数を付け、同じ名前のファイルがあれば作らない（CreateNew）
+        string tempPath = $"{fullPath}.{Path.GetRandomFileName()}.tmp";
+        try
+        {
+            await SerializeToFileAsync(tempPath, Current, FileMode.CreateNew, cancellationToken).ConfigureAwait(false);
+            File.Move(tempPath, fullPath, overwrite: true);
+        }
+        catch
+        {
+            DeleteTempFile(tempPath);
+            throw;
+        }
+
         LogSettingsExported(fullPath);
     }
 
@@ -124,6 +135,19 @@ internal sealed partial class JsonSettingsService : ISettingsService, IDisposabl
     }
 
     public void Dispose() => _gate.Dispose();
+
+    /// <summary>失敗した書き出しの一時ファイルを消す。消せなくても、元の例外を優先するため投げない。</summary>
+    private void DeleteTempFile(string tempPath)
+    {
+        try
+        {
+            File.Delete(tempPath);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            LogTempFileDeleteFailed(ex, tempPath);
+        }
+    }
 
     /// <summary>読み込む設定のファイルを読む。設定ファイルでない・壊れている場合は <see cref="InvalidDataException"/> を投げる。</summary>
     private static async Task<AppSettings> ReadImportFileCoreAsync(string filePath, CancellationToken cancellationToken)
@@ -242,7 +266,7 @@ internal sealed partial class JsonSettingsService : ISettingsService, IDisposabl
 
         // 書き込み途中の異常終了でファイルが壊れないよう、一時ファイルに書いてから置き換える
         string tempPath = _filePath + ".tmp";
-        await SerializeToFileAsync(tempPath, settings, cancellationToken).ConfigureAwait(false);
+        await SerializeToFileAsync(tempPath, settings, FileMode.Create, cancellationToken).ConfigureAwait(false);
 
         if (_backupBeforeWrite && File.Exists(_filePath))
         {
@@ -257,16 +281,20 @@ internal sealed partial class JsonSettingsService : ISettingsService, IDisposabl
         LogSettingsSaved(_filePath);
     }
 
-    private static async Task SerializeToFileAsync(string filePath, AppSettings settings, CancellationToken cancellationToken)
+    private static async Task SerializeToFileAsync(
+        string filePath, AppSettings settings, FileMode mode, CancellationToken cancellationToken)
     {
         await using FileStream stream = new(
-            filePath, FileMode.Create, FileAccess.Write, FileShare.None, bufferSize: 4096, useAsync: true);
+            filePath, mode, FileAccess.Write, FileShare.None, bufferSize: 4096, useAsync: true);
         await JsonSerializer
             .SerializeAsync(stream, settings, SettingsJsonContext.Default.AppSettings, cancellationToken)
             .ConfigureAwait(false);
     }
 
     private string CreateBackupPath(string suffix) => $"{_filePath}.{DateTime.Now:yyyyMMddHHmmss}.{suffix}";
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "書き出しの一時ファイルを消せませんでした: {FilePath}")]
+    private partial void LogTempFileDeleteFailed(Exception exception, string filePath);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "設定を書き出しました: {FilePath}")]
     private partial void LogSettingsExported(string filePath);

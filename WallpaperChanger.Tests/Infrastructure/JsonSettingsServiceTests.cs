@@ -478,7 +478,36 @@ public sealed class JsonSettingsServiceTests : IDisposable
         await sut.ExportAsync(exportPath, ct);
 
         Assert.Contains("\"intervalMinutes\": 45", await File.ReadAllTextAsync(exportPath, ct), StringComparison.Ordinal);
-        Assert.False(File.Exists(exportPath + ".tmp"));
+        Assert.Equal([exportPath], Directory.GetFiles(_temp.Path, "exported.json*"));
+    }
+
+    [Fact]
+    public async Task 書き出し先の隣にある同じ名前のtmpファイルは消さない()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        string exportPath = Path.Combine(_temp.Path, "exported.json");
+        await File.WriteAllTextAsync(exportPath + ".tmp", "利用者のファイル", ct);
+        using JsonSettingsService sut = CreateSut();
+
+        await sut.ExportAsync(exportPath, ct);
+
+        Assert.True(File.Exists(exportPath));
+        Assert.Equal("利用者のファイル", await File.ReadAllTextAsync(exportPath + ".tmp", ct));
+    }
+
+    [Fact]
+    public async Task 書き出しに失敗したら一時ファイルを残さない()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+
+        // 書き出し先と同じ名前のフォルダがあると、一時ファイルを置き換えられずに失敗する
+        string exportPath = Path.Combine(_temp.Path, "exported.json");
+        Directory.CreateDirectory(exportPath);
+        using JsonSettingsService sut = CreateSut();
+
+        await Assert.ThrowsAnyAsync<Exception>(() => sut.ExportAsync(exportPath, ct));
+
+        Assert.Empty(Directory.GetFiles(_temp.Path, "exported.json*"));
     }
 
     [Theory]
