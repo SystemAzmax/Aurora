@@ -22,6 +22,12 @@ internal sealed partial class WicWallpaperComposer : IWallpaperComposer
 {
     private const int BytesPerPixel = 4; // Bgr32
 
+    /// <summary>
+    /// 大きな画像のデコードを、プロセス全体で 1 枚ずつにする。合成はモニターごとに同時に動くことがあり、
+    /// このクラスは呼び出しのたびに作られるため、static で共有する。
+    /// </summary>
+    private static readonly SemaphoreSlim LargeImageDecodeGate = new(1, 1);
+
     private readonly WallpaperCompositionOptions _options;
     private readonly ImageSourceLimits _limits;
     private readonly TimeProvider _timeProvider;
@@ -279,17 +285,36 @@ internal sealed partial class WicWallpaperComposer : IWallpaperComposer
                 : decodeSize(header.PixelWidth, header.PixelHeight);
 
             // 2. 決めた大きさで直接デコードする。
-            //    デコードは保存されている向きのまま行うため、縦横が入れ替わる場合はデコードする大きさも入れ替える
-            stream.Position = 0;
-            var decoded = new BitmapImage();
-            decoded.BeginInit();
-            decoded.CacheOption = BitmapCacheOption.OnLoad;
-            decoded.CreateOptions = BitmapCreateOptions.IgnoreColorProfile;
-            decoded.DecodePixelWidth = swapsDimensions ? height : width;
-            decoded.DecodePixelHeight = swapsDimensions ? width : height;
-            decoded.StreamSource = stream;
-            decoded.EndInit();
-            decoded.Freeze();
+            //    デコードは保存されている向きのまま行うため、縦横が入れ替わる場合はデコードする大きさも入れ替える。
+            //    縮小してデコードできない形式では元の大きさで展開するため、大きな画像は同時にデコードしない
+            bool isLarge = (long)header.PixelWidth * header.PixelHeight > _options.LargeImagePixelCount;
+            if (isLarge)
+            {
+                LargeImageDecodeGate.Wait();
+            }
+
+            BitmapImage decoded;
+            try
+            {
+                stream.Position = 0;
+                decoded = new BitmapImage();
+                decoded.BeginInit();
+                decoded.CacheOption = BitmapCacheOption.OnLoad;
+                decoded.CreateOptions = BitmapCreateOptions.IgnoreColorProfile;
+                decoded.DecodePixelWidth = swapsDimensions ? height : width;
+                decoded.DecodePixelHeight = swapsDimensions ? width : height;
+                decoded.StreamSource = stream;
+                decoded.EndInit();
+                decoded.Freeze();
+            }
+            finally
+            {
+                if (isLarge)
+                {
+                    LargeImageDecodeGate.Release();
+                }
+            }
+
             return ExifOrientation.Apply(decoded, orientation);
         }
         catch (ImageTooLargeException)

@@ -19,6 +19,16 @@ public sealed class WallpaperCompositionOptions
     /// </summary>
     public int MaxParallelTileLoads { get; set; } = Math.Clamp(Environment.ProcessorCount, 1, 4);
 
+    /// <summary>
+    /// これを超えるピクセル数の画像は、ほかの大きな画像と同時にデコードしない（プロセス全体で 1 枚ずつ）。
+    /// インターレースの PNG などは縮小してデコードできず、元の大きさで展開するため、
+    /// 上限（<see cref="ImageSourceLimits.MaxPixelCount"/>）に近い画像は 1 枚で 760 MiB ほどを使う（64 ビットの PNG で計測）。
+    /// </summary>
+    public long LargeImagePixelCount { get; set; } = DefaultLargeImagePixelCount;
+
+    /// <summary>既定の <see cref="LargeImagePixelCount"/>（5,000 万ピクセル。例: 8660 × 5774）。</summary>
+    public const long DefaultLargeImagePixelCount = 50_000_000;
+
     /// <summary>JPEG の品質 (1～100)。</summary>
     public int JpegQuality { get; set; } = 92;
 

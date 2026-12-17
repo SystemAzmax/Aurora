@@ -455,6 +455,25 @@ public sealed class WicWallpaperComposerTests : IDisposable
         Assert.Empty(Directory.GetFiles(_outputDirectory, "*.tmp"));
     }
 
+    [Fact]
+    public async Task 大きな画像は1枚ずつデコードしても全部のマスに描く()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        string red = CreateImage("red.png", 64, 64, Colors.Red, new PngBitmapEncoder());
+        string blue = CreateImage("blue.png", 64, 64, Colors.Blue, new PngBitmapEncoder());
+
+        // どの画像も大きな画像として扱う。4 枚を 1 枚ずつ順に読み込むため、読み込むたびに解放していなければ止まる
+        WicWallpaperComposer sut = CreateSut(largeImagePixelCount: 1);
+
+        string path = await sut.ComposeAsync(new("MON1", [red, blue, blue, red], 2, 2, 200, 200), ct);
+
+        FormatConvertedBitmap result = Load(path);
+        AssertColor(result, 50, 50, Colors.Red);
+        AssertColor(result, 150, 50, Colors.Blue);
+        AssertColor(result, 50, 150, Colors.Blue);
+        AssertColor(result, 150, 150, Colors.Red);
+    }
+
     // ---- スパン ----
 
     [Fact]
@@ -563,11 +582,15 @@ public sealed class WicWallpaperComposerTests : IDisposable
         Assert.False(Directory.Exists(_outputDirectory));
     }
 
-    private WicWallpaperComposer CreateSut(ImageSourceLimits? limits = null, int maxParallelTileLoads = 4) => new(
+    private WicWallpaperComposer CreateSut(
+        ImageSourceLimits? limits = null,
+        int maxParallelTileLoads = 4,
+        long largeImagePixelCount = WallpaperCompositionOptions.DefaultLargeImagePixelCount) => new(
         Options.Create(new WallpaperCompositionOptions
         {
             OutputDirectory = _outputDirectory,
             MaxParallelTileLoads = maxParallelTileLoads,
+            LargeImagePixelCount = largeImagePixelCount,
         }),
         Options.Create(limits ?? new ImageSourceLimits()),
         _time,
