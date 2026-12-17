@@ -616,6 +616,9 @@ public sealed class SettingsViewModelTests : IDisposable
     [Fact]
     public async Task 表示言語を保存できなかったときは再起動を案内せず選択を戻す()
     {
+        // 保存されている言語は、起動したときの言語（テストでは日本語）にしておく。
+        // 「Windows の設定に合わせる」のままだと、英語の Windows（CI）では、はじめから再起動の案内が出る
+        await _settings.UpdateAsync(s => s with { Language = AppLanguage.Japanese }, TestContext.Current.CancellationToken);
         await _sut.InitializeCommand.ExecuteAsync(null);
         _settings.UpdateException = new IOException("ディスクがいっぱいです");
         var changed = new List<string?>();
@@ -623,8 +626,8 @@ public sealed class SettingsViewModelTests : IDisposable
 
         _sut.SelectedLanguage = LanguageOption.From(AppLanguage.English);
 
-        Assert.Equal(AppLanguage.System, _settings.Current.Language);
-        Assert.Equal(AppLanguage.System, _sut.SelectedLanguage.Language);
+        Assert.Equal(AppLanguage.Japanese, _settings.Current.Language);
+        Assert.Equal(AppLanguage.Japanese, _sut.SelectedLanguage.Language);
         Assert.False(_sut.IsLanguageRestartRequired);
         Assert.DoesNotContain(nameof(SettingsViewModel.IsLanguageRestartRequired), changed);
     }
