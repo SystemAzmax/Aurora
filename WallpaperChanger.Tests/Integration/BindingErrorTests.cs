@@ -121,6 +121,21 @@ public sealed class BindingErrorTests
             await WpfTestApplication.FlushAsync();
             viewModel.IsSingleImageLayout = true;
             await WpfTestApplication.FlushAsync();
+
+            // モニターの再検出で一覧の項目を作り直す（外された項目のバインディングが失敗しないこと）
+            await viewModel.RefreshMonitorsCommand.ExecuteAsync(null);
+            await WpfTestApplication.FlushAsync();
+
+            // 表示言語やテーマを変えると、設定の変更を受けて画面の一覧を読み直す
+            viewModel.SelectedLanguage = LanguageOption.From(AppLanguage.English);
+            await WpfTestApplication.FlushAsync();
+
+#pragma warning disable WPF0001 // ThemeMode は試験段階の機能
+            Application.Current.ThemeMode = ThemeMode.Dark;
+            await WpfTestApplication.FlushAsync();
+            Application.Current.ThemeMode = ThemeMode.System;
+            await WpfTestApplication.FlushAsync();
+#pragma warning restore WPF0001
         }
         finally
         {

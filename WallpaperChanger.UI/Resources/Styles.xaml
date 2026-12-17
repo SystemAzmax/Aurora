@@ -9,6 +9,17 @@
     <conv:NullToVisibleConverter x:Key="NullToVisibleConverter" />
     <conv:ZeroToVisibleConverter x:Key="ZeroToVisibleConverter" />
 
+    <!--
+        一覧の項目。WPF の既定のスタイルは、配置を親の一覧（ItemsControl）からバインドで取るため、
+        テーマを切り替えたときなど、一覧から外された項目でバインドが失敗する（ソースが見つからないエラー）。
+        親の ListBox の既定の値（Left / Center）を直接決めて、見た目を変えずにバインドをやめる。
+        項目を広げたい一覧は、ItemContainerStyle で上書きする。
+    -->
+    <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+        <Setter Property="HorizontalContentAlignment" Value="Left" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+
     <!-- 設定項目をまとめるカード -->
     <Style x:Key="CardStyle" TargetType="Border">
         <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
