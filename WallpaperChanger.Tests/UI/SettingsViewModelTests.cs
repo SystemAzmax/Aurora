@@ -397,7 +397,8 @@ public sealed class SettingsViewModelTests : IDisposable
     public async Task 設定を読み込むと今の設定を置き換えて同じ型番のモニターに当てはめ壁紙を選び直す()
     {
         await _sut.InitializeCommand.ExecuteAsync(null);
-        _settings.ImportFiles[@"C:\Backup\aurora.json"] = new AppSettings { IntervalMinutes = 45 }
+        // 表示言語は今の表示（日本語）と同じにする。既定の「Windows の設定に合わせる」では、英語の Windows（CI など）で再起動の案内が加わる
+        _settings.ImportFiles[@"C:\Backup\aurora.json"] = new AppSettings { IntervalMinutes = 45, Language = AppLanguage.Japanese }
             .WithMonitor(MonitorSettings.CreateDefault("MON-L").AddFolder(@"D:\Left"))
             .WithMonitor(MonitorSettings.CreateDefault("MON-OTHER-PC").AddFolder(@"D:\Other") with { DisplayName = "Other" });
         _settingsFileDialog.PickImportPath().Returns(@"C:\Backup\aurora.json");
