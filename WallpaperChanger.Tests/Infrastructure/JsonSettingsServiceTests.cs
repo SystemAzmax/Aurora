@@ -439,7 +439,10 @@ public sealed class JsonSettingsServiceTests : IDisposable
         AppSettings? changed = null;
         sut.SettingsChanged += (_, s) => changed = s;
 
-        await sut.ImportAsync(exportPath, ct);
+        AppSettings imported = await sut.ReadImportFileAsync(exportPath, ct);
+        Assert.Null(changed); // 読んだだけでは今の設定を変えない
+
+        await sut.ImportAsync(imported, ct);
 
         Assert.Same(sut.Current, changed);
         AssertImported(sut.Current);
@@ -495,7 +498,7 @@ public sealed class JsonSettingsServiceTests : IDisposable
         bool changed = false;
         sut.SettingsChanged += (_, _) => changed = true;
 
-        await Assert.ThrowsAsync<InvalidDataException>(() => sut.ImportAsync(importPath, ct));
+        await Assert.ThrowsAsync<InvalidDataException>(() => sut.ReadImportFileAsync(importPath, ct));
 
         Assert.False(changed);
         Assert.Equal(45, sut.Current.IntervalMinutes);

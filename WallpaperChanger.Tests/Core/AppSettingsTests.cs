@@ -351,4 +351,17 @@ public class AppSettingsTests
 
         Assert.Empty(settings.ExcludedImages);
     }
+
+    [Fact]
+    public void すべてのフォルダはモニターと分割のマスとスパンのフォルダを重複なく返す()
+    {
+        AppSettings settings = new AppSettings
+        {
+            Span = new SpanSettings().AddFolder(@"E:\span").AddFolder(@"C:\a"),
+        }
+            .WithMonitor(MonitorSettings.CreateDefault("MON1").AddFolder(@"C:\a").AddTileFolder(3, @"D:\tile"))
+            .WithMonitor(MonitorSettings.CreateDefault("MON2").AddFolder(@"c:\A"));
+
+        Assert.Equal([@"C:\a", @"D:\tile", @"E:\span"], settings.GetAllFolders());
+    }
 }

@@ -121,6 +121,17 @@ public sealed record AppSettings
         return monitor.Layout == WallpaperLayout.Span ? Span.Folders.Count > 0 : monitor.HasAnyFolder();
     }
 
+    /// <summary>
+    /// 設定にあるすべてのフォルダ（モニター、分割の各マス、スパン）。今のレイアウトで使わないものも含め、重複は 1 つにまとめる。
+    /// </summary>
+    public IReadOnlyList<string> GetAllFolders() =>
+    [
+        .. Monitors
+            .SelectMany(m => m.Folders.Concat(m.Tiles.SelectMany(t => t.Folders)))
+            .Concat(Span.Folders)
+            .Distinct(StringComparer.OrdinalIgnoreCase),
+    ];
+
     /// <summary>設定のあるモニターのうち、どれか 1 台でも今のレイアウトで使うフォルダが設定されているか。</summary>
     public bool HasAnyFolder() => Monitors.Any(m => HasFoldersFor(m.MonitorId));
 

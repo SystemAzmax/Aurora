@@ -196,6 +196,17 @@
     <value>{0} の設定を読み込みます。&#xA;今の設定（モニターごとの壁紙フォルダや表示レイアウト、切り替え間隔、表示しない画像など）は、すべて置き換わります。よろしいですか？</value>
     <comment>{0}: 読み込むファイルの名前</comment>
   </data>
+  <data name="ImportSettingsNetworkFoldersWarning" xml:space="preserve">
+    <value>この設定には、ネットワーク上のフォルダがあります。読み込むとすぐにアクセスし、Windows の認証情報が相手のサーバーに送られることがあります。人から受け取った設定ファイルなら、知らないサーバーが無いか確かめてください。</value>
+  </data>
+  <data name="ImportSettingsNetworkFolderItemFormat" xml:space="preserve">
+    <value>・{0}</value>
+    <comment>{0}: ネットワーク上のフォルダのパス</comment>
+  </data>
+  <data name="ImportSettingsMoreFoldersFormat" xml:space="preserve">
+    <value>ほか {0} 件</value>
+    <comment>{0}: 表示しきれなかったフォルダの数</comment>
+  </data>
   <data name="ImportSettingsToolTip" xml:space="preserve">
     <value>書き出したファイルの設定で、今の設定を置き換えます。</value>
   </data>

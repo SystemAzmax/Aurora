@@ -105,20 +105,24 @@ internal sealed partial class JsonSettingsService : ISettingsService, IDisposabl
         LogSettingsExported(fullPath);
     }
 
-    public async Task ImportAsync(string filePath, CancellationToken cancellationToken = default)
+    public Task<AppSettings> ReadImportFileAsync(string filePath, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
+        return ReadImportFileCoreAsync(Path.GetFullPath(filePath), cancellationToken);
+    }
 
-        string fullPath = Path.GetFullPath(filePath);
-        AppSettings imported = await ReadImportFileAsync(fullPath, cancellationToken).ConfigureAwait(false);
+    public async Task ImportAsync(AppSettings imported, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(imported);
+
         await UpdateAsync(_ => imported, cancellationToken).ConfigureAwait(false);
-        LogSettingsImported(fullPath);
+        LogSettingsImported();
     }
 
     public void Dispose() => _gate.Dispose();
 
     /// <summary>読み込む設定のファイルを読む。設定ファイルでない・壊れている場合は <see cref="InvalidDataException"/> を投げる。</summary>
-    private static async Task<AppSettings> ReadImportFileAsync(string filePath, CancellationToken cancellationToken)
+    private static async Task<AppSettings> ReadImportFileCoreAsync(string filePath, CancellationToken cancellationToken)
     {
         await using FileStream stream = new(
             filePath, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 4096, useAsync: true);
@@ -262,8 +266,8 @@ internal sealed partial class JsonSettingsService : ISettingsService, IDisposabl
     [LoggerMessage(Level = LogLevel.Information, Message = "設定を書き出しました: {FilePath}")]
     private partial void LogSettingsExported(string filePath);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "設定を読み込み、今の設定を置き換えました: {FilePath}")]
-    private partial void LogSettingsImported(string filePath);
+    [LoggerMessage(Level = LogLevel.Information, Message = "読み込んだ設定で、今の設定を置き換えました")]
+    private partial void LogSettingsImported();
 
     [LoggerMessage(Level = LogLevel.Information, Message = "設定ファイルが無いため既定値を使用します: {FilePath}")]
     private partial void LogSettingsFileNotFound(string filePath);

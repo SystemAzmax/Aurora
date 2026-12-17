@@ -460,6 +460,53 @@ public sealed class SettingsViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task ネットワーク上のフォルダがある設定は読み込む前の確認で一覧を出して警告する()
+    {
+        await _sut.InitializeCommand.ExecuteAsync(null);
+        AppSettings imported = new AppSettings()
+            .WithMonitor(MonitorSettings.CreateDefault("MON-L").AddFolder(@"D:\Local").AddFolder(@"\\nas\photos"))
+            .WithMonitor(MonitorSettings.CreateDefault("MON-P").AddTileFolder(1, @"\\?\UNC\server\share"));
+        _settings.ImportFiles[@"C:\Backup\aurora.json"] = imported;
+        _settingsFileDialog.PickImportPath().Returns(@"C:\Backup\aurora.json");
+        string? message = null;
+        _messageDialog.Confirm(Arg.Any<string>(), Arg.Do<string>(m => message = m)).Returns(false);
+
+        await _sut.ImportSettingsCommand.ExecuteAsync(null);
+
+        Assert.NotNull(message);
+        Assert.StartsWith("aurora.json の設定を読み込みます。\n", message, StringComparison.Ordinal);
+        Assert.EndsWith(
+            "\n\nこの設定には、ネットワーク上のフォルダがあります。読み込むとすぐにアクセスし、Windows の認証情報が相手のサーバーに送られることがあります。人から受け取った設定ファイルなら、知らないサーバーが無いか確かめてください。"
+            + "\n・\\\\nas\\photos\n・\\\\?\\UNC\\server\\share",
+            message,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain(@"D:\Local", message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ネットワーク上のフォルダが多いときは確認に10件まで出して残りは件数にする()
+    {
+        await _sut.InitializeCommand.ExecuteAsync(null);
+        MonitorSettings monitor = MonitorSettings.CreateDefault("MON-L");
+        for (int i = 1; i <= 12; i++)
+        {
+            monitor = monitor.AddFolder($@"\\nas\photos{i}");
+        }
+
+        _settings.ImportFiles[@"C:\Backup\aurora.json"] = new AppSettings().WithMonitor(monitor);
+        _settingsFileDialog.PickImportPath().Returns(@"C:\Backup\aurora.json");
+        string? message = null;
+        _messageDialog.Confirm(Arg.Any<string>(), Arg.Do<string>(m => message = m)).Returns(false);
+
+        await _sut.ImportSettingsCommand.ExecuteAsync(null);
+
+        Assert.NotNull(message);
+        Assert.Contains(@"・\\nas\photos10", message, StringComparison.Ordinal);
+        Assert.DoesNotContain(@"photos11", message, StringComparison.Ordinal);
+        Assert.EndsWith("\nほか 2 件", message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task 設定ファイルでなければ読み込まずに伝える()
     {
         await _sut.InitializeCommand.ExecuteAsync(null);
@@ -468,6 +515,8 @@ public sealed class SettingsViewModelTests : IDisposable
 
         await _sut.ImportSettingsCommand.ExecuteAsync(null);
 
+        // 読めないファイルでは、読み込むかの確認も出さない
+        _messageDialog.DidNotReceive().Confirm(Arg.Any<string>(), Arg.Any<string>());
         Assert.Equal(120, _settings.Current.IntervalMinutes);
         await _scheduler.DidNotReceive().RefreshNowAsync(Arg.Any<CancellationToken>());
         Assert.True(_sut.IsStatusError);

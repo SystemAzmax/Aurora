@@ -298,6 +298,7 @@ internal sealed class ScreenshotMaker(App app, string outDir, bool light, bool e
             Substitute.For<IMessageDialogService>(),
             Substitute.For<ISettingsFileDialogService>(),
             Substitute.For<IMonitorSettingsInheritor>(),
+            Substitute.For<IAppearanceService>(),
             new ImmediateDispatcher(),
             NullLogger<SettingsViewModel>.Instance);
 
@@ -682,7 +683,10 @@ internal sealed class MemorySettingsService(AppSettings initial) : ISettingsServ
 
     public Task ExportAsync(string filePath, CancellationToken cancellationToken = default) => Task.CompletedTask;
 
-    public Task ImportAsync(string filePath, CancellationToken cancellationToken = default) => Task.CompletedTask;
+    public Task<AppSettings> ReadImportFileAsync(string filePath, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Current);
+
+    public Task ImportAsync(AppSettings imported, CancellationToken cancellationToken = default) => Task.CompletedTask;
 }
 
 /// <summary>UI スレッドの上で、その場で実行する。</summary>

@@ -29,7 +29,7 @@ internal sealed class InMemorySettingsService(AppSettings? initial = null) : ISe
     /// <summary><see cref="ExportAsync"/> で書き出したファイルと、そのときの設定。</summary>
     public List<(string FilePath, AppSettings Settings)> Exported { get; } = [];
 
-    /// <summary><see cref="ImportAsync"/> で読み込むファイルの設定（ファイルのパスごと）。無いパスは <see cref="InvalidDataException"/> にする。</summary>
+    /// <summary><see cref="ReadImportFileAsync"/> で読むファイルの設定（ファイルのパスごと）。無いパスは <see cref="InvalidDataException"/> にする。</summary>
     public Dictionary<string, AppSettings> ImportFiles { get; } = [];
 
     public Task ExportAsync(string filePath, CancellationToken cancellationToken = default)
@@ -38,13 +38,11 @@ internal sealed class InMemorySettingsService(AppSettings? initial = null) : ISe
         return Task.CompletedTask;
     }
 
-    public Task ImportAsync(string filePath, CancellationToken cancellationToken = default)
-    {
-        if (!ImportFiles.TryGetValue(filePath, out AppSettings? imported))
-        {
-            throw new InvalidDataException($"設定ファイルではありません: {filePath}");
-        }
+    public Task<AppSettings> ReadImportFileAsync(string filePath, CancellationToken cancellationToken = default) =>
+        ImportFiles.TryGetValue(filePath, out AppSettings? imported)
+            ? Task.FromResult(imported)
+            : throw new InvalidDataException($"設定ファイルではありません: {filePath}");
 
-        return UpdateAsync(_ => imported, cancellationToken);
-    }
+    public Task ImportAsync(AppSettings imported, CancellationToken cancellationToken = default) =>
+        UpdateAsync(_ => imported, cancellationToken);
 }

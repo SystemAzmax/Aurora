@@ -33,9 +33,13 @@ public interface ISettingsService
     Task ExportAsync(string filePath, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// <see cref="ExportAsync"/> で書き出したファイルを読み込み、今の設定をすべて置き換えて保存する。
-    /// ファイルがこのアプリの設定ファイルでない・壊れている場合は <see cref="InvalidDataException"/> を投げ、今の設定は変えない。
+    /// <see cref="ExportAsync"/> で書き出したファイルを読む。今の設定は変えない（置き換えるのは <see cref="ImportAsync"/>）。
+    /// 読み込む前に、中身（ネットワーク上のフォルダなど）を利用者に確かめてもらうために分けている。
+    /// ファイルがこのアプリの設定ファイルでない・壊れている場合は <see cref="InvalidDataException"/> を投げる。
     /// </summary>
     /// <param name="filePath">読み込むファイル。</param>
-    Task ImportAsync(string filePath, CancellationToken cancellationToken = default);
+    Task<AppSettings> ReadImportFileAsync(string filePath, CancellationToken cancellationToken = default);
+
+    /// <summary><see cref="ReadImportFileAsync"/> で読んだ設定で、今の設定をすべて置き換えて保存する。</summary>
+    Task ImportAsync(AppSettings imported, CancellationToken cancellationToken = default);
 }

@@ -177,6 +177,15 @@
   <data name="ImportSettingsConfirmFormat" xml:space="preserve">
     <value>Import the settings from {0}?&#xA;All current settings, such as the wallpaper folders and layout of each monitor, the change interval, and hidden images, will be replaced.</value>
   </data>
+  <data name="ImportSettingsNetworkFoldersWarning" xml:space="preserve">
+    <value>These settings include network folders. The app will access them right after importing, and Windows may send your sign-in credentials to those servers. If someone else gave you this file, check that you know every server.</value>
+  </data>
+  <data name="ImportSettingsNetworkFolderItemFormat" xml:space="preserve">
+    <value>- {0}</value>
+  </data>
+  <data name="ImportSettingsMoreFoldersFormat" xml:space="preserve">
+    <value>and {0} more</value>
+  </data>
   <data name="ImportSettingsToolTip" xml:space="preserve">
     <value>Replaces the current settings with the settings in an exported file.</value>
   </data>

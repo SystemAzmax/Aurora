@@ -143,6 +143,8 @@ Export your settings to a file to import them on another PC or after reinstallin
 
 - "Export settings" saves the current settings to a `.json` file.
 - "Import settings" asks you to confirm, then replaces all current settings with the settings in the file you choose.
+  If the file includes network folders (such as `\\server\share`), the confirmation lists them with a warning.
+  Windows may send your sign-in credentials to a server when the app accesses its folder, so if someone else gave you the file, check that you know every server.
 - "Start automatically with Windows" and the wallpaper history (images you can go back to with "Previous wallpaper") are not included.
 - If your monitors are different from when you exported, settings are applied automatically to monitors of the same model.
   Settings for the other monitors can be used with "Copy settings from another monitor".

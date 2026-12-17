@@ -568,14 +568,10 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         }
 
         string fileName = System.IO.Path.GetFileName(path);
-        if (!_messageDialog.Confirm(Strings.ImportSettings, Localizer.Format(Strings.ImportSettingsConfirmFormat, fileName)))
-        {
-            return;
-        }
-
+        AppSettings imported;
         try
         {
-            await _settingsService.ImportAsync(path);
+            imported = await _settingsService.ReadImportFileAsync(path);
         }
         catch (System.IO.InvalidDataException ex)
         {
@@ -584,15 +580,22 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
             return;
         }
 
+        if (!_messageDialog.Confirm(Strings.ImportSettings, DescribeImportConfirmation(fileName, imported)))
+        {
+            return;
+        }
+
+        await _settingsService.ImportAsync(imported);
+
         await _settingsInheritor.InheritAsync(await _monitorService.GetMonitorsAsync());
         LoadGlobalSettings();
         await LoadMonitorsAsync();
 
-        string imported = DescribeImportedSettings();
-        ShowInfo(imported);
+        string importedMessage = DescribeImportedSettings();
+        ShowInfo(importedMessage);
 
         // 読み込んだ設定の画像を、次の定期実行を待たずに表示する
-        ReportProblems(await _scheduler.RefreshNowAsync(), imported);
+        ReportProblems(await _scheduler.RefreshNowAsync(), importedMessage);
     });
 
     /// <summary>
@@ -1355,6 +1358,32 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         }
 
         SelectedCopySource = CopySources.FirstOrDefault(c => string.Equals(c.MonitorId, selectedId, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>確認ダイアログに表示するネットワーク上のフォルダの最大数。超えた分は件数だけを表示する。</summary>
+    private const int MaxListedNetworkFolders = 10;
+
+    /// <summary>
+    /// 設定を読み込む前の確認の文言。人から受け取った設定にネットワーク上のフォルダ（UNC パスなど）があると、
+    /// 読み込んだ直後からそのサーバーにアクセスし、Windows の認証情報が送られることがあるため、一覧を示して警告する。
+    /// </summary>
+    private static string DescribeImportConfirmation(string fileName, AppSettings imported)
+    {
+        string message = Localizer.Format(Strings.ImportSettingsConfirmFormat, fileName);
+        List<string> networkFolders = [.. imported.GetAllFolders().Where(NetworkPath.IsNetwork)];
+        if (networkFolders.Count == 0)
+        {
+            return message;
+        }
+
+        var lines = new List<string> { message, string.Empty, Strings.ImportSettingsNetworkFoldersWarning };
+        lines.AddRange(networkFolders.Take(MaxListedNetworkFolders).Select(f => Localizer.Format(Strings.ImportSettingsNetworkFolderItemFormat, f)));
+        if (networkFolders.Count > MaxListedNetworkFolders)
+        {
+            lines.Add(Localizer.Format(Strings.ImportSettingsMoreFoldersFormat, networkFolders.Count - MaxListedNetworkFolders));
+        }
+
+        return string.Join("\n", lines);
     }
 
     /// <summary>設定を読み込んだ結果の文言。接続していないモニターの設定の使い方と、再起動が要る表示言語の変更も伝える。</summary>
