@@ -1,4 +1,5 @@
 ﻿using System.Text.Json.Serialization;
+using WallpaperChanger.Core.Services;
 
 namespace WallpaperChanger.Core.Models;
 
@@ -18,7 +19,10 @@ public sealed record AppSettings
     public bool IsPaused { get; init; }
 
     /// <summary>画面・通知の表示言語。変更はアプリの再起動後に反映する。</summary>
-    public AppLanguage Language { get; init; } = AppLanguage.Japanese;
+    public AppLanguage Language { get; init; } = AppLanguage.System;
+
+    /// <summary>画面のテーマ（外観）。変更はすぐに反映する。</summary>
+    public AppTheme Theme { get; init; } = AppTheme.System;
 
     /// <summary>自動切り替えを見合わせる条件（全画面アプリの実行中・バッテリー駆動中）。</summary>
     public SkipConditions SkipConditions { get; init; } = new();
@@ -146,7 +150,8 @@ public sealed record AppSettings
         ExcludedImages = [.. (ExcludedImages ?? []).Where(p => !string.IsNullOrWhiteSpace(p))],
         Span = (Span ?? new SpanSettings()).Normalize(),
         SkipConditions = SkipConditions ?? new SkipConditions(),
-        Language = Enum.IsDefined(Language) ? Language : AppLanguage.Japanese,
+        Language = Enum.IsDefined(Language) ? Language : AppLanguage.System,
+        Theme = Enum.IsDefined(Theme) ? Theme : AppTheme.System,
     };
 
     private static bool IsSameMonitor(string a, string b) =>

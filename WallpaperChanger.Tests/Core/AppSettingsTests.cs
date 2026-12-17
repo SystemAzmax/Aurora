@@ -1,4 +1,5 @@
-using WallpaperChanger.Core.Models;
+﻿using WallpaperChanger.Core.Models;
+using WallpaperChanger.Core.Services;
 
 namespace WallpaperChanger.Tests.Core;
 
@@ -328,11 +329,19 @@ public class AppSettingsTests
     }
 
     [Fact]
-    public void 表示言語は既定で日本語で範囲外の値は日本語にする()
+    public void 表示言語は既定でWindowsに合わせ範囲外の値はWindowsに合わせる()
     {
-        Assert.Equal(AppLanguage.Japanese, new AppSettings().Language);
+        Assert.Equal(AppLanguage.System, new AppSettings().Language);
         Assert.Equal(AppLanguage.English, new AppSettings { Language = AppLanguage.English }.Normalize().Language);
-        Assert.Equal(AppLanguage.Japanese, new AppSettings { Language = (AppLanguage)99 }.Normalize().Language);
+        Assert.Equal(AppLanguage.System, new AppSettings { Language = (AppLanguage)99 }.Normalize().Language);
+    }
+
+    [Fact]
+    public void テーマは既定でWindowsに合わせ範囲外の値はWindowsに合わせる()
+    {
+        Assert.Equal(AppTheme.System, new AppSettings().Theme);
+        Assert.Equal(AppTheme.Dark, new AppSettings { Theme = AppTheme.Dark }.Normalize().Theme);
+        Assert.Equal(AppTheme.System, new AppSettings { Theme = (AppTheme)99 }.Normalize().Theme);
     }
 
     [Fact]

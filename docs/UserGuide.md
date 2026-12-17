@@ -130,12 +130,11 @@ to the selected monitor, for example when you get a new monitor.
 A list of images you hid with "Don't show this image" in the tray menu.
 Select "Show again" to use an image as a wallpaper again, or "Open location" to open the folder that contains it.
 
-### Startup, Language and Logs
+### Startup and Logs
 
 | Item | Description |
 | --- | --- |
 | Start automatically with Windows | When on, the app starts when you sign in to Windows and begins changing wallpapers. Off by default |
-| Language | Choose Japanese or English. Takes effect after you restart the app |
 | Open log folder | Opens the folder that contains the app's activity logs. Logs are kept for 14 days |
 
 ### Export and Import Settings
@@ -147,6 +146,16 @@ Export your settings to a file to import them on another PC or after reinstallin
 - "Start automatically with Windows" and the wallpaper history (images you can go back to with "Previous wallpaper") are not included.
 - If your monitors are different from when you exported, settings are applied automatically to monitors of the same model.
   Settings for the other monitors can be used with "Copy settings from another monitor".
+
+### Appearance and Language
+
+| Item | Description |
+| --- | --- |
+| Theme | Choose "Use Windows setting", "Light", or "Dark". The change takes effect right away. "Use Windows setting" by default |
+| Display language | Choose "Use Windows setting", "日本語" (Japanese), or "English". "Use Windows setting" uses Japanese if Windows is in Japanese, and English otherwise. "Use Windows setting" by default |
+
+The display language changes after you restart the app. After you change it, select "Restart now" to restart right away.
+You can't select it while wallpapers are changing. Logs are always written in Japanese.
 
 ### App Information
 

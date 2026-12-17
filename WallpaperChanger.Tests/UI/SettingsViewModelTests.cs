@@ -2,6 +2,7 @@
 using NSubstitute;
 using WallpaperChanger.Core.Interfaces;
 using WallpaperChanger.Core.Models;
+using WallpaperChanger.Core.Services;
 using WallpaperChanger.Tests.Fakes;
 using WallpaperChanger.UI.Services;
 using WallpaperChanger.UI.ViewModels;
@@ -27,6 +28,7 @@ public sealed class SettingsViewModelTests : IDisposable
     private readonly IMessageDialogService _messageDialog = Substitute.For<IMessageDialogService>();
     private readonly ISettingsFileDialogService _settingsFileDialog = Substitute.For<ISettingsFileDialogService>();
     private readonly IMonitorSettingsInheritor _inheritor = Substitute.For<IMonitorSettingsInheritor>();
+    private readonly IAppearanceService _appearance = Substitute.For<IAppearanceService>();
     private readonly InMemorySettingsService _settings;
     private readonly SettingsViewModel _sut;
 
@@ -49,7 +51,7 @@ public sealed class SettingsViewModelTests : IDisposable
 
         _sut = new SettingsViewModel(
             _monitors, _settings, _wallpaper, _rotation, _scheduler, _folderPicker, _previewLoader, _identifier, _startup, _watcher,
-            _logDirectory, _folderLauncher, _messageDialog, _settingsFileDialog, _inheritor,
+            _logDirectory, _folderLauncher, _messageDialog, _settingsFileDialog, _inheritor, _appearance,
             new InlineUiDispatcher(), NullLogger<SettingsViewModel>.Instance);
     }
 
@@ -529,22 +531,45 @@ public sealed class SettingsViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task 表示言語を保存し変更した先の言語で再起動を案内する()
+    public async Task 表示言語を保存し起動したときの言語と違う間だけ再起動を案内する()
     {
         await _sut.InitializeCommand.ExecuteAsync(null);
-        Assert.Equal(AppLanguage.Japanese, _sut.SelectedLanguage.Language);
-        Assert.Equal(["日本語", "English"], _sut.Languages.Select(l => l.DisplayName));
+        Assert.Equal(AppLanguage.System, _sut.SelectedLanguage.Language);
+        Assert.Equal(["Windows の設定に合わせる", "日本語", "English"], _sut.Languages.Select(l => l.DisplayName));
 
         _sut.SelectedLanguage = LanguageOption.From(AppLanguage.English);
 
         Assert.Equal(AppLanguage.English, _settings.Current.Language);
-        Assert.StartsWith("Changed the language to \"English\". Restart the app", _sut.StatusMessage, StringComparison.Ordinal);
+        Assert.True(_sut.IsLanguageRestartRequired);
 
-        // 今の言語に戻したときは、再起動は要らない
+        // 起動したときの言語（テストでは日本語）に戻したときは、再起動は要らない
         _sut.SelectedLanguage = LanguageOption.From(AppLanguage.Japanese);
 
         Assert.Equal(AppLanguage.Japanese, _settings.Current.Language);
-        Assert.Equal("表示言語を「日本語」に戻しました。", _sut.StatusMessage);
+        Assert.False(_sut.IsLanguageRestartRequired);
+    }
+
+    [Fact]
+    public async Task テーマを保存する()
+    {
+        await _sut.InitializeCommand.ExecuteAsync(null);
+        Assert.Equal(AppTheme.System, _sut.SelectedTheme.Theme);
+        Assert.Equal(["Windows の設定に合わせる", "ライト", "ダーク"], _sut.Themes.Select(t => t.DisplayName));
+
+        _sut.SelectedTheme = ThemeOption.From(AppTheme.Dark);
+
+        Assert.Equal(AppTheme.Dark, _settings.Current.Theme);
+    }
+
+    [Fact]
+    public void 今すぐ再起動で起動し直せなかったときは理由を出す()
+    {
+        _appearance.Restart().Returns("アクセスが拒否されました。");
+
+        _sut.RestartAppCommand.Execute(null);
+
+        Assert.True(_sut.IsStatusError);
+        Assert.Equal("再起動できませんでした（アクセスが拒否されました。）。アプリを閉じて、もう一度開いてください。", _sut.StatusMessage);
     }
 
     [Fact]

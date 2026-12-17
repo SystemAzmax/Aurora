@@ -90,10 +90,10 @@
     <value>モニターを再検出</value>
   </data>
   <data name="DisplayLanguage" xml:space="preserve">
-    <value>表示言語（Language）</value>
+    <value>表示の言語</value>
   </data>
   <data name="DisplayLanguageDescription" xml:space="preserve">
-    <value>アプリを再起動すると反映されます。ログは言語にかかわらず日本語で記録します。</value>
+    <value>ログは、言語にかかわらず日本語で記録します。</value>
   </data>
   <data name="EditingTargetFormat" xml:space="preserve">
     <value>{0} の{1}のフォルダ</value>
@@ -232,14 +232,6 @@
   </data>
   <data name="IntervalUnitMinutes" xml:space="preserve">
     <value>分</value>
-  </data>
-  <data name="LanguageChangedBackFormat" xml:space="preserve">
-    <value>表示言語を「{0}」に戻しました。</value>
-    <comment>{0}: 言語の名前。今の表示言語に戻したときに表示する</comment>
-  </data>
-  <data name="LanguageChangedRestartFormat" xml:space="preserve">
-    <value>表示言語を「{0}」に変更しました。アプリを再起動すると反映されます（トレイのメニューの「終了」で終了してから、もう一度起動してください）。</value>
-    <comment>{0}: 言語の名前。変更した先の言語で表示する</comment>
   </data>
   <data name="LayoutChangedGrid2x2" xml:space="preserve">
     <value>4 分割表示に切り替えました。</value>
@@ -720,7 +712,7 @@
     <value>サインインすると、タスクトレイに常駐して壁紙の自動切り替えを始めます</value>
   </data>
   <data name="StartupAndLogTitle" xml:space="preserve">
-    <value>起動・言語・ログ</value>
+    <value>起動・ログ</value>
   </data>
   <data name="StartupDisabled" xml:space="preserve">
     <value>Windows の起動時に自動的に開始しないようにしました。</value>
@@ -858,5 +850,37 @@
   </data>
   <data name="WallpapersNotChanged" xml:space="preserve">
     <value>壁紙は変更されませんでした。</value>
+  </data>
+  <data name="AppearanceTitle" xml:space="preserve">
+    <value>外観</value>
+  </data>
+  <data name="LanguageTitle" xml:space="preserve">
+    <value>言語</value>
+  </data>
+  <data name="Theme" xml:space="preserve">
+    <value>テーマ</value>
+  </data>
+  <data name="UseWindowsSetting" xml:space="preserve">
+    <value>Windows の設定に合わせる</value>
+    <comment>テーマと表示の言語の選択肢</comment>
+  </data>
+  <data name="ThemeLight" xml:space="preserve">
+    <value>ライト</value>
+  </data>
+  <data name="ThemeDark" xml:space="preserve">
+    <value>ダーク</value>
+  </data>
+  <data name="OperationSaveTheme" xml:space="preserve">
+    <value>テーマの保存</value>
+  </data>
+  <data name="LanguageRestartRequired" xml:space="preserve">
+    <value>表示の言語は、アプリを起動し直すと切り替わります。</value>
+  </data>
+  <data name="RestartNow" xml:space="preserve">
+    <value>今すぐ再起動</value>
+  </data>
+  <data name="RestartFailedFormat" xml:space="preserve">
+    <value>再起動できませんでした（{0}）。アプリを閉じて、もう一度開いてください。</value>
+    <comment>{0}: 理由</comment>
   </data>
 </root>

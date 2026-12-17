@@ -1,4 +1,4 @@
-using System.Collections;
+﻿using System.Collections;
 using System.Globalization;
 using System.Resources;
 using System.Text.RegularExpressions;
@@ -55,6 +55,17 @@ public partial class LocalizationTests
     {
         Assert.Equal("ja-JP", Localizer.GetCulture(AppLanguage.Japanese).Name);
         Assert.Equal("en-US", Localizer.GetCulture(AppLanguage.English).Name);
+    }
+
+    [Theory]
+    [InlineData(AppLanguage.Japanese, "en-US", AppLanguage.Japanese)]
+    [InlineData(AppLanguage.English, "ja-JP", AppLanguage.English)]
+    [InlineData(AppLanguage.System, "ja-JP", AppLanguage.Japanese)]
+    [InlineData(AppLanguage.System, "en-GB", AppLanguage.English)]
+    [InlineData(AppLanguage.System, "fr-FR", AppLanguage.English)]
+    public void Windowsに合わせるときは日本語のWindowsなら日本語でそれ以外は英語(AppLanguage chosen, string windows, AppLanguage expected)
+    {
+        Assert.Equal(expected, Localizer.ResolveFor(chosen, CultureInfo.GetCultureInfo(windows)));
     }
 
     [Fact]

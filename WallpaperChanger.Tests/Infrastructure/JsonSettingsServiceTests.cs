@@ -1,6 +1,7 @@
-using Microsoft.Extensions.Logging.Abstractions;
+﻿using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using WallpaperChanger.Core.Models;
+using WallpaperChanger.Core.Services;
 using WallpaperChanger.Infrastructure.Settings;
 using WallpaperChanger.Tests.Fakes;
 
@@ -237,27 +238,30 @@ public sealed class JsonSettingsServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task 表示言語を保存して読み込み無いファイルは日本語で読み込む()
+    public async Task 表示言語とテーマを保存して読み込み無いファイルはWindowsに合わせる()
     {
         CancellationToken ct = TestContext.Current.CancellationToken;
         using (JsonSettingsService writer = CreateSut())
         {
-            await writer.UpdateAsync(s => s with { Language = AppLanguage.English }, ct);
+            await writer.UpdateAsync(s => s with { Language = AppLanguage.English, Theme = AppTheme.Dark }, ct);
         }
 
         string json = await File.ReadAllTextAsync(_filePath, ct);
         Assert.Contains("\"English\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"Dark\"", json, StringComparison.Ordinal);
 
         using (JsonSettingsService reader = CreateSut())
         {
             await reader.LoadAsync(ct);
             Assert.Equal(AppLanguage.English, reader.Current.Language);
+            Assert.Equal(AppTheme.Dark, reader.Current.Theme);
         }
 
         await File.WriteAllTextAsync(_filePath, """{ "intervalMinutes": 30 }""", ct);
         using JsonSettingsService old = CreateSut();
         await old.LoadAsync(ct);
-        Assert.Equal(AppLanguage.Japanese, old.Current.Language);
+        Assert.Equal(AppLanguage.System, old.Current.Language);
+        Assert.Equal(AppTheme.System, old.Current.Theme);
     }
 
     [Fact]

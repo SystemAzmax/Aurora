@@ -489,17 +489,6 @@
                                            Style="{StaticResource CaptionTextStyle}" />
                             </StackPanel>
                         </CheckBox>
-                        <!-- 表示言語（再起動後に反映）。今の言語が読めなくても見つけられるよう、見出しに両方の言語を書く -->
-                        <DockPanel Margin="0,16,0,0" LastChildFill="True">
-                            <ComboBox DockPanel.Dock="Right" Width="160" Margin="12,0,0,0" VerticalAlignment="Center"
-                                      ItemsSource="{Binding Languages}" DisplayMemberPath="DisplayName"
-                                      SelectedItem="{Binding SelectedLanguage}" />
-                            <StackPanel VerticalAlignment="Center">
-                                <TextBlock Text="{x:Static res:Strings.DisplayLanguage}" />
-                                <TextBlock Text="{x:Static res:Strings.DisplayLanguageDescription}"
-                                           Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" />
-                            </StackPanel>
-                        </DockPanel>
                         <DockPanel Margin="0,16,0,0" LastChildFill="True">
                             <Button DockPanel.Dock="Right" Content="{x:Static res:Strings.OpenLogFolder}" Tag="&#xE838;"
                                     Style="{StaticResource IconButtonStyle}" Margin="12,0,0,0" VerticalAlignment="Center"
@@ -525,6 +514,47 @@
                             <Button Content="{x:Static res:Strings.ImportSettings}" Tag="&#xE8B5;" Style="{StaticResource IconButtonStyle}"
                                     ToolTip="{x:Static res:Strings.ImportSettingsToolTip}" Command="{Binding ImportSettingsCommand}" />
                         </WrapPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- 外観と表示言語（Microsoft Store で配布するアプリで共通の表示。StoreReleaseKit の決まりに従う）。
+                     テーマはすぐに反映し、表示言語はアプリを起動し直すと反映する -->
+                <Border Style="{StaticResource CardStyle}">
+                    <StackPanel>
+                        <TextBlock Text="{x:Static res:Strings.AppearanceTitle}" Style="{StaticResource SectionTitleStyle}" />
+                        <DockPanel LastChildFill="True">
+                            <ComboBox DockPanel.Dock="Right" Width="220" Margin="12,0,0,0" VerticalAlignment="Center"
+                                      ItemsSource="{Binding Themes}" DisplayMemberPath="DisplayName"
+                                      SelectedItem="{Binding SelectedTheme}" />
+                            <TextBlock Text="{x:Static res:Strings.Theme}" VerticalAlignment="Center" />
+                        </DockPanel>
+
+                        <TextBlock Text="{x:Static res:Strings.LanguageTitle}" Style="{StaticResource SectionTitleStyle}" Margin="0,20,0,10" />
+                        <DockPanel LastChildFill="True">
+                            <ComboBox DockPanel.Dock="Right" Width="220" Margin="12,0,0,0" VerticalAlignment="Center"
+                                      ItemsSource="{Binding Languages}" DisplayMemberPath="DisplayName"
+                                      SelectedItem="{Binding SelectedLanguage}" />
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="{x:Static res:Strings.DisplayLanguage}" />
+                                <TextBlock Text="{x:Static res:Strings.DisplayLanguageDescription}"
+                                           Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </DockPanel>
+                        <!-- WinUI の InfoBar に当たる表示。選んだ言語が起動したときの言語と違う間だけ出す -->
+                        <Border Margin="0,12,0,0" Padding="12,8" CornerRadius="4" BorderThickness="1"
+                                Background="{DynamicResource SystemFillColorAttentionBackgroundBrush}"
+                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                                Visibility="{Binding IsLanguageRestartRequired, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <DockPanel LastChildFill="True">
+                                <TextBlock DockPanel.Dock="Left" Style="{StaticResource SymbolTextStyle}" Text="&#xE946;" FontSize="16"
+                                           Foreground="{DynamicResource SystemFillColorAttentionBrush}"
+                                           VerticalAlignment="Center" Margin="0,0,12,0" />
+                                <Button DockPanel.Dock="Right" Content="{x:Static res:Strings.RestartNow}" Tag="&#xE72C;"
+                                        Style="{StaticResource IconButtonStyle}" Margin="12,0,0,0" VerticalAlignment="Center"
+                                        Command="{Binding RestartAppCommand}" />
+                                <TextBlock Text="{x:Static res:Strings.LanguageRestartRequired}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                            </DockPanel>
+                        </Border>
                     </StackPanel>
                 </Border>
 

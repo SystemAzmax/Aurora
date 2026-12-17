@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -21,19 +21,32 @@ internal static partial class Program
     private const string SingleInstanceName = "WallpaperChanger.SingleInstance.7B0E3C4A";
     private static readonly TimeSpan HostStopTimeout = TimeSpan.FromSeconds(5);
 
+    /// <summary>
+    /// 設定画面の「今すぐ再起動」で起動し直したことを示す引数。
+    /// 前のプロセスは終了処理の途中のため、終わるまで待ってから起動する。
+    /// </summary>
+    internal const string RestartArgument = "--restart";
+
+    /// <summary>起動し直すときに、前のプロセスの終了を待つ時間の上限。</summary>
+    private static readonly TimeSpan RestartWaitTimeout = TimeSpan.FromSeconds(30);
+
     [STAThread]
     public static int Main(string[] args)
     {
-        using SingleInstance? singleInstance = SingleInstance.TryAcquire(SingleInstanceName);
+        bool isRestart = args.Contains(RestartArgument, StringComparer.OrdinalIgnoreCase);
+        args = [.. args.Where(a => !string.Equals(a, RestartArgument, StringComparison.OrdinalIgnoreCase))];
+
+        using SingleInstance? singleInstance =
+            SingleInstance.TryAcquire(SingleInstanceName, isRestart ? RestartWaitTimeout : TimeSpan.Zero);
         if (singleInstance is null)
         {
             // 既に起動中。起動中のほうが設定画面を前面に出す
             return 0;
         }
 
-        // 設定を読み込むまでは既定の言語にする（Windows の表示言語に左右されないように）。
-        // 設定の言語は、読み込んだ直後に ApplicationHostedService が反映する
-        Localizer.Apply(AppLanguage.Japanese);
+        // 設定を読み込むまでは Windows の表示言語に合わせる。
+        // 設定の言語とテーマは、読み込んだ直後に ApplicationHostedService が反映する
+        Localizer.Apply(AppLanguage.System);
 
         var app = new App();
         app.InitializeComponent();

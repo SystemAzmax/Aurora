@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
@@ -204,6 +204,7 @@ public sealed class BindingErrorTests
             Substitute.For<IMessageDialogService>(),
             Substitute.For<ISettingsFileDialogService>(),
             Substitute.For<IMonitorSettingsInheritor>(),
+            Substitute.For<IAppearanceService>(),
             new InlineUiDispatcher(),
             NullLogger<SettingsViewModel>.Instance);
     }

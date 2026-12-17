@@ -1,8 +1,9 @@
-using Microsoft.Extensions.Logging.Abstractions;
+﻿using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using WallpaperChanger.Core.Interfaces;
 using WallpaperChanger.Core.Models;
+using WallpaperChanger.Core.Services;
 using WallpaperChanger.Tests.Fakes;
 using WallpaperChanger.UI.Services;
 
@@ -16,6 +17,7 @@ public class ApplicationHostedServiceTests
     private readonly IStartupRegistrationService _startup = Substitute.For<IStartupRegistrationService>();
     private readonly IMonitorConfigurationWatcher _watcher = Substitute.For<IMonitorConfigurationWatcher>();
     private readonly IActivationRequestListener _activation = Substitute.For<IActivationRequestListener>();
+    private readonly IAppearanceService _appearance = Substitute.For<IAppearanceService>();
     private readonly FakeTimeProvider _time = new();
 
     [Fact]
@@ -44,6 +46,19 @@ public class ApplicationHostedServiceTests
             MonitorSettings.CreateDefault("M").AddTileFolder(1, @"C:\tile") with { Layout = WallpaperLayout.Grid2x2 }));
 
         _settingsWindow.DidNotReceive().Show();
+    }
+
+    [Fact]
+    public async Task 起動時と設定を変えたときに設定のテーマを反映する()
+    {
+        var settings = new InMemorySettingsService(new AppSettings { Language = AppLanguage.Japanese, Theme = AppTheme.Dark });
+        await Create(settings).StartAsync(TestContext.Current.CancellationToken);
+
+        _appearance.Received(1).ApplyTheme(AppTheme.Dark);
+
+        await settings.UpdateAsync(s => s with { Theme = AppTheme.Light }, TestContext.Current.CancellationToken);
+
+        await WaitUntilAsync(() => _appearance.ReceivedCalls().Any(c => Equals(c.GetArguments()[0], AppTheme.Light)));
     }
 
     [Fact]
@@ -221,7 +236,10 @@ public class ApplicationHostedServiceTests
 
     private Task StartAsync(AppSettings settings) => Create(settings).StartAsync(TestContext.Current.CancellationToken);
 
-    private ApplicationHostedService Create(AppSettings settings) => Create(new InMemorySettingsService(settings));
+    // 起動処理は設定の表示言語を反映する。既定の「Windows の設定に合わせる」のままだと、英語の Windows では
+    // 並列に動くほかのテストの文言まで英語になるため、日本語にしておく（DisplayLanguageFixture を参照）
+    private ApplicationHostedService Create(AppSettings settings) => Create(new InMemorySettingsService(
+        settings.Language == AppLanguage.System ? settings with { Language = AppLanguage.Japanese } : settings));
 
     private ApplicationHostedService Create(InMemorySettingsService settings) => new(
         settings,
@@ -231,6 +249,7 @@ public class ApplicationHostedServiceTests
         _startup,
         _watcher,
         _activation,
+        _appearance,
         new InlineUiDispatcher(),
         _time,
         NullLogger<ApplicationHostedService>.Instance);

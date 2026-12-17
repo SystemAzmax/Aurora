@@ -1,16 +1,20 @@
 using WallpaperChanger.Core.Models;
+using WallpaperChanger.Core.Services;
+using WallpaperChanger.UI.Resources;
 
 namespace WallpaperChanger.UI.ViewModels;
 
 /// <summary>
-/// 表示言語の選択肢。表示名は、今の表示言語が読めない人にも分かるよう、その言語自身の名前にする。
+/// 表示言語の選択肢。並びは「Windows の設定に合わせる / 日本語 / English」。
+/// 「日本語」と「English」は、今の表示言語が読めない人にも分かるよう、どちらの言語の画面でもこの書き方で出す（訳さない）。
 /// </summary>
 public sealed record LanguageOption(AppLanguage Language, string DisplayName)
 {
     public static IReadOnlyList<LanguageOption> All { get; } =
     [
-        new(AppLanguage.Japanese, "日本語"),
-        new(AppLanguage.English, "English"),
+        new(AppLanguage.System, Strings.UseWindowsSetting),
+        new(AppLanguage.Japanese, AppAppearance.JAPANESE_NAME),
+        new(AppLanguage.English, AppAppearance.ENGLISH_NAME),
     ];
 
     /// <summary>設定の値に当たる選択肢。</summary>

@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using WallpaperChanger.Core.Interfaces;
 using WallpaperChanger.Core.Models;
+using WallpaperChanger.Core.Services;
 using WallpaperChanger.UI.Resources;
 using WallpaperChanger.UI.Services;
 
@@ -36,6 +37,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     private readonly IMessageDialogService _messageDialog;
     private readonly ISettingsFileDialogService _settingsFileDialog;
     private readonly IMonitorSettingsInheritor _settingsInheritor;
+    private readonly IAppearanceService _appearance;
     private readonly IUiDispatcher _uiDispatcher;
     private readonly ILogger<SettingsViewModel> _logger;
 
@@ -59,6 +61,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         IMessageDialogService messageDialog,
         ISettingsFileDialogService settingsFileDialog,
         IMonitorSettingsInheritor settingsInheritor,
+        IAppearanceService appearance,
         IUiDispatcher uiDispatcher,
         ILogger<SettingsViewModel> logger)
     {
@@ -77,6 +80,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         _scheduler = scheduler ?? throw new ArgumentNullException(nameof(scheduler));
         _folderPicker = folderPicker ?? throw new ArgumentNullException(nameof(folderPicker));
         _previewLoader = previewLoader ?? throw new ArgumentNullException(nameof(previewLoader));
+        _appearance = appearance ?? throw new ArgumentNullException(nameof(appearance));
         _uiDispatcher = uiDispatcher ?? throw new ArgumentNullException(nameof(uiDispatcher));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
@@ -86,7 +90,8 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         IntervalValue = AppSettings.DefaultIntervalMinutes;
         IncludeSubfolders = true;
         SelectedSingleImageFit = SingleImageFitOption.Windows;
-        SelectedLanguage = LanguageOption.From(Localizer.CurrentLanguage);
+        SelectedLanguage = LanguageOption.From(AppLanguage.System);
+        SelectedTheme = ThemeOption.From(AppTheme.System);
         TileGap = TileStyle.DefaultGap;
         TileGapColors = TileColorOption.OptionsFor(TileStyle.DefaultGapColor);
         EmptyTileColors = TileColorOption.OptionsFor(TileStyle.DefaultEmptyColor);
@@ -427,14 +432,28 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     public partial bool StartWithWindows { get; set; }
 
-    // ---- 表示言語 ----
+    // ---- 外観と表示言語 ----
+
+    /// <summary>テーマの選択肢。</summary>
+    public IReadOnlyList<ThemeOption> Themes { get; } = ThemeOption.All;
+
+    /// <summary>設定のテーマ。変更はすぐに反映する。</summary>
+    [ObservableProperty]
+    public partial ThemeOption SelectedTheme { get; set; }
 
     /// <summary>表示言語の選択肢。</summary>
     public IReadOnlyList<LanguageOption> Languages { get; } = LanguageOption.All;
 
     /// <summary>設定の表示言語。変更はアプリの再起動後に反映する。</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsLanguageRestartRequired))]
     public partial LanguageOption SelectedLanguage { get; set; }
+
+    /// <summary>
+    /// 選んだ表示言語が、起動したときの言語と違うか（起動し直すと切り替わることを知らせる）。
+    /// 選んだ言語を元に戻したときは false になる。
+    /// </summary>
+    public bool IsLanguageRestartRequired => Localizer.Resolve(SelectedLanguage.Language) != Localizer.CurrentLanguage;
 
     // ---- 表示しない画像 ----
 
@@ -469,7 +488,8 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsChangingWallpaper))]
     [NotifyCanExecuteChangedFor(
-        nameof(ChangeSelectedMonitorNowCommand), nameof(PreviousSelectedMonitorCommand), nameof(RefreshAllWallpapersCommand), nameof(CopySettingsCommand))]
+        nameof(ChangeSelectedMonitorNowCommand), nameof(PreviousSelectedMonitorCommand), nameof(RefreshAllWallpapersCommand), nameof(CopySettingsCommand),
+        nameof(RestartAppCommand))]
     public partial string? ChangeProgressText { get; set; }
 
     /// <summary>切り替え中か。切り替え中は切り替えのボタンを押せない（順番待ちになり、さらに待たされないように）。</summary>
@@ -1065,6 +1085,17 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         }
     }
 
+    partial void OnSelectedThemeChanged(ThemeOption value)
+    {
+        if (_isLoading || value is null)
+        {
+            return;
+        }
+
+        // 保存すると、ApplicationHostedService が設定の変更を受けて、開いている画面にすぐ反映する
+        _ = ExecuteSafelyAsync(Strings.OperationSaveTheme, () => _settingsService.UpdateAsync(s => s with { Theme = value.Theme }));
+    }
+
     partial void OnSelectedLanguageChanged(LanguageOption value)
     {
         if (_isLoading || value is null)
@@ -1072,16 +1103,21 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
             return;
         }
 
-        _ = ExecuteSafelyAsync(Strings.OperationSaveLanguage, async () =>
-        {
-            await _settingsService.UpdateAsync(s => s with { Language = value.Language });
+        // 再起動が要ることは、画面の InfoBar（IsLanguageRestartRequired）で知らせる
+        _ = ExecuteSafelyAsync(Strings.OperationSaveLanguage, () => _settingsService.UpdateAsync(s => s with { Language = value.Language }));
+    }
 
-            // 選んだ言語が読める人に伝わるよう、変更した先の言語で案内する
-            string format = value.Language == Localizer.CurrentLanguage
-                ? Localizer.Get(nameof(Strings.LanguageChangedBackFormat), value.Language)
-                : Localizer.Get(nameof(Strings.LanguageChangedRestartFormat), value.Language);
-            ShowInfo(Localizer.Format(format, value.DisplayName));
-        });
+    /// <summary>
+    /// アプリを起動し直して、選んだ表示言語にする。
+    /// 設定は変えるたびに保存しているため、確かめずに起動し直す。壁紙を切り替えている間は押せない。
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanChangeWallpaper))]
+    private void RestartApp()
+    {
+        if (_appearance.Restart() is { } reason)
+        {
+            ShowError(Localizer.Format(Strings.RestartFailedFormat, reason));
+        }
     }
 
     partial void OnSkipWhenFullScreenChanged(bool value) => UpdateSkipConditions(
@@ -1156,6 +1192,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
             SkipWhenFullScreen = _settingsService.Current.SkipConditions.WhenFullScreen;
             SkipOnBattery = _settingsService.Current.SkipConditions.OnBattery;
             SelectedLanguage = LanguageOption.From(_settingsService.Current.Language);
+            SelectedTheme = ThemeOption.From(_settingsService.Current.Theme);
         }
         finally
         {
@@ -1328,7 +1365,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
             sentences.Add(Strings.SettingsImportedDisconnectedNote);
         }
 
-        if (settings.Language != Localizer.CurrentLanguage)
+        if (Localizer.Resolve(settings.Language) != Localizer.CurrentLanguage)
         {
             sentences.Add(Localizer.Format(Strings.SettingsImportedLanguageFormat, LanguageOption.From(settings.Language).DisplayName));
         }

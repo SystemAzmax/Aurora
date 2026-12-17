@@ -1,5 +1,6 @@
-using System.Globalization;
+﻿using System.Globalization;
 using WallpaperChanger.Core.Models;
+using WallpaperChanger.Core.Services;
 using WallpaperChanger.Infrastructure;
 
 namespace WallpaperChanger.UI.Resources;
@@ -15,14 +16,34 @@ namespace WallpaperChanger.UI.Resources;
 /// </remarks>
 public static class Localizer
 {
-    /// <summary>今の表示言語（起動時に反映した言語）。</summary>
+    /// <summary>
+    /// Windows の表示言語。<see cref="Apply"/> でスレッドの言語を変える前に覚えておき、
+    /// 「Windows の設定に合わせる」の言語を決めるのに使う。
+    /// </summary>
+    private static readonly CultureInfo WindowsUiCulture = CultureInfo.CurrentUICulture;
+
+    /// <summary>今の表示言語（起動時に反映した言語）。<see cref="AppLanguage.System"/> にはならない。</summary>
     public static AppLanguage CurrentLanguage { get; private set; } = AppLanguage.Japanese;
 
-    /// <summary>表示言語に当たるカルチャ。</summary>
-    public static CultureInfo GetCulture(AppLanguage language) => language switch
+    /// <summary>
+    /// 画面の文字に使う言語を決める。「Windows の設定に合わせる」は、Windows の表示言語が日本語なら日本語、それ以外は英語。
+    /// </summary>
+    public static AppLanguage Resolve(AppLanguage language) => ResolveFor(language, WindowsUiCulture);
+
+    /// <summary>Windows の表示言語を指定して、画面の文字に使う言語を決める（テスト用）。</summary>
+    internal static AppLanguage ResolveFor(AppLanguage language, CultureInfo windowsUiCulture) => language switch
     {
-        AppLanguage.English => CultureInfo.GetCultureInfo("en-US"),
-        _ => CultureInfo.GetCultureInfo("ja-JP"),
+        AppLanguage.Japanese or AppLanguage.English => language,
+        _ => AppAppearance.ResourceLanguage(null, windowsUiCulture) == AppAppearance.JAPANESE
+            ? AppLanguage.Japanese
+            : AppLanguage.English,
+    };
+
+    /// <summary>表示言語に当たるカルチャ。</summary>
+    public static CultureInfo GetCulture(AppLanguage language) => Resolve(language) switch
+    {
+        AppLanguage.English => CultureInfo.GetCultureInfo(AppAppearance.ENGLISH),
+        _ => CultureInfo.GetCultureInfo(AppAppearance.JAPANESE),
     };
 
     /// <summary>
@@ -32,7 +53,7 @@ public static class Localizer
     public static void Apply(AppLanguage language)
     {
         CultureInfo culture = GetCulture(language);
-        CurrentLanguage = language;
+        CurrentLanguage = Resolve(language);
         Strings.Culture = culture;
         InfrastructureLocalization.SetCulture(culture);
         CultureInfo.DefaultThreadCurrentUICulture = culture;

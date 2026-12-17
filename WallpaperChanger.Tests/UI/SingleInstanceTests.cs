@@ -29,6 +29,26 @@ public sealed class SingleInstanceTests
     }
 
     [Fact]
+    public async Task 起動し直すときは前のプロセスが終わるのを待って取得する()
+    {
+        // 前のプロセスに当たるスレッド。手に入れてから少し動き、手放さずに終わる（プロセスが終わるときと同じ）
+        using var acquired = new ManualResetEventSlim();
+        var previous = new Thread(() =>
+        {
+            SingleInstance.TryAcquire(_name)!.Dispose();
+            acquired.Set();
+            Thread.Sleep(200);
+        });
+        previous.Start();
+        Assert.True(acquired.Wait(WaitTimeout, TestContext.Current.CancellationToken));
+
+        using SingleInstance? next = await Task.Run(() => SingleInstance.TryAcquire(_name, WaitTimeout), TestContext.Current.CancellationToken);
+
+        Assert.NotNull(next);
+        previous.Join();
+    }
+
+    [Fact]
     public async Task 二つ目の起動で起動中のほうへ要求が届く()
     {
         using SingleInstance first = SingleInstance.TryAcquire(_name)!;

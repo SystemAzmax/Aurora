@@ -1,4 +1,4 @@
-using WallpaperChanger.UI.Interop;
+﻿using WallpaperChanger.UI.Interop;
 
 namespace WallpaperChanger.UI.Services;
 
@@ -24,14 +24,19 @@ internal sealed class SingleInstance : IActivationRequestListener, IDisposable
     /// 最初のプロセスなら、破棄するまで多重起動を防ぐ <see cref="SingleInstance"/> を返す。
     /// 既に起動中なら、そのプロセスへ前面に出るよう依頼して null を返す。
     /// </summary>
-    public static SingleInstance? TryAcquire(string name)
+    /// <param name="name">多重起動を防ぐ範囲の名前。</param>
+    /// <param name="waitForExit">
+    /// 起動中のプロセスが終わるのを待つ時間（アプリを起動し直すとき）。
+    /// この間に終われば、こちらが最初のプロセスになる。終わらなければ、前面に出るよう依頼して null を返す。
+    /// </param>
+    public static SingleInstance? TryAcquire(string name, TimeSpan waitForExit = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
 
         // Mutex より先に作る。Mutex があれば、その持ち主が作った要求用のイベントもあるため、依頼が必ず届く
         var activationRequest = new EventWaitHandle(false, EventResetMode.AutoReset, $@"Local\{name}.Activate");
         var mutex = new Mutex(initiallyOwned: true, $@"Local\{name}", out bool createdNew);
-        if (createdNew)
+        if (createdNew || (waitForExit > TimeSpan.Zero && WaitForRelease(mutex, waitForExit)))
         {
             return new SingleInstance(mutex, activationRequest);
         }
@@ -43,6 +48,20 @@ internal sealed class SingleInstance : IActivationRequestListener, IDisposable
         mutex.Dispose();
         activationRequest.Dispose();
         return null;
+    }
+
+    /// <summary>持ち主のプロセスが Mutex を手放すのを待ち、手に入れたら true を返す。</summary>
+    private static bool WaitForRelease(Mutex mutex, TimeSpan timeout)
+    {
+        try
+        {
+            return mutex.WaitOne(timeout);
+        }
+        catch (AbandonedMutexException)
+        {
+            // 持ち主のプロセスが、手放さずに終わった（ふつうの終わり方）。この場合も手に入っている
+            return true;
+        }
     }
 
     public void StartListening(Action onRequested)

@@ -1,15 +1,16 @@
-using System.IO;
+﻿using System.IO;
 using System.Security;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using WallpaperChanger.Core.Interfaces;
+using WallpaperChanger.Core.Models;
 using WallpaperChanger.UI.Resources;
 
 namespace WallpaperChanger.UI.Services;
 
 /// <summary>
 /// アプリケーションの起動・終了手順をまとめる。
-/// 起動: 設定読み込み → 表示言語の反映 → 自動起動の登録パス更新 → トレイ表示（設定ファイルを読めなかった場合は通知）
+/// 起動: 設定読み込み → 表示言語とテーマの反映 → 自動起動の登録パス更新 → トレイ表示（設定ファイルを読めなかった場合は通知）
 ///       → 自動切り替え・モニター構成の監視開始（フォルダ未登録なら設定画面を表示）
 ///       → 2 つ目に起動されたときの要求の受け付け開始（設定画面を前面に出す）
 /// 終了: 要求の受け付け停止 → モニター構成の監視・自動切り替え停止 → 設定画面とトレイアイコンの破棄
@@ -26,6 +27,7 @@ internal sealed partial class ApplicationHostedService(
     IStartupRegistrationService startupRegistration,
     IMonitorConfigurationWatcher monitorWatcher,
     IActivationRequestListener activationRequestListener,
+    IAppearanceService appearanceService,
     IUiDispatcher uiDispatcher,
     TimeProvider timeProvider,
     ILogger<ApplicationHostedService> logger) : IHostedService, IDisposable
@@ -43,6 +45,7 @@ internal sealed partial class ApplicationHostedService(
     private readonly IStartupRegistrationService _startupRegistration = startupRegistration ?? throw new ArgumentNullException(nameof(startupRegistration));
     private readonly IMonitorConfigurationWatcher _monitorWatcher = monitorWatcher ?? throw new ArgumentNullException(nameof(monitorWatcher));
     private readonly IActivationRequestListener _activationRequestListener = activationRequestListener ?? throw new ArgumentNullException(nameof(activationRequestListener));
+    private readonly IAppearanceService _appearanceService = appearanceService ?? throw new ArgumentNullException(nameof(appearanceService));
     private readonly IUiDispatcher _uiDispatcher = uiDispatcher ?? throw new ArgumentNullException(nameof(uiDispatcher));
     private readonly TimeProvider _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
     private readonly ILogger<ApplicationHostedService> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
@@ -62,7 +65,14 @@ internal sealed partial class ApplicationHostedService(
         // 画面（トレイのメニューなど）を作る前に、設定の言語にする
         Localizer.Apply(_settingsService.Current.Language);
         UpdateStartupRegistration();
-        await _uiDispatcher.InvokeAsync(_trayIconService.Show).ConfigureAwait(false);
+        await _uiDispatcher.InvokeAsync(() =>
+        {
+            _appearanceService.ApplyTheme(_settingsService.Current.Theme);
+            _trayIconService.Show();
+        }).ConfigureAwait(false);
+
+        // テーマは、設定画面で変えたときや、設定を読み込んだときに、すぐ反映する
+        _settingsService.SettingsChanged += OnSettingsChanged;
 
         // 既定値で起動した理由を伝える（フォルダ未登録として設定画面が開いても、設定が消えたと誤解されないように）
         if (_settingsService.LoadWarning is { } warning)
@@ -104,9 +114,23 @@ internal sealed partial class ApplicationHostedService(
 
     public void Dispose() => _stoppingCts.Dispose();
 
+    private async void OnSettingsChanged(object? sender, AppSettings settings)
+    {
+        try
+        {
+            await _uiDispatcher.InvokeAsync(() => _appearanceService.ApplyTheme(settings.Theme)).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            // テーマを反映できなくても、アプリは動き続けられる
+            LogApplyThemeFailed(ex);
+        }
+    }
+
     private async Task StopCoreAsync()
     {
         _activationRequestListener.StopListening();
+        _settingsService.SettingsChanged -= OnSettingsChanged;
 
         // 監視を始められずに再試行している場合は、やめさせてから監視を止める
         await _stoppingCts.CancelAsync().ConfigureAwait(false);
@@ -216,4 +240,7 @@ internal sealed partial class ApplicationHostedService(
 
     [LoggerMessage(Level = LogLevel.Error, Message = "2 つ目の起動に合わせて設定画面を表示できませんでした")]
     private partial void LogActivationFailed(Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "テーマを反映できませんでした")]
+    private partial void LogApplyThemeFailed(Exception exception);
 }
