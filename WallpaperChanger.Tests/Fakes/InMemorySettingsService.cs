@@ -14,12 +14,20 @@ internal sealed class InMemorySettingsService(AppSettings? initial = null) : ISe
 
     public string? LoadWarning { get; set; }
 
+    /// <summary>設定すると、<see cref="UpdateAsync"/> がこの例外で失敗し、設定は変わらない（保存の失敗を試すため）。</summary>
+    public Exception? UpdateException { get; set; }
+
     public event EventHandler<AppSettings>? SettingsChanged;
 
     public Task LoadAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
 
     public Task UpdateAsync(Func<AppSettings, AppSettings> update, CancellationToken cancellationToken = default)
     {
+        if (UpdateException is { } exception)
+        {
+            return Task.FromException(exception);
+        }
+
         Current = update(Current);
         UpdateCount++;
         SettingsChanged?.Invoke(this, Current);

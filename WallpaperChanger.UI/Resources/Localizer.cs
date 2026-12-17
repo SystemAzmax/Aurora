@@ -1,4 +1,5 @@
 ﻿using System.Globalization;
+using System.Windows.Markup;
 using WallpaperChanger.Core.Models;
 using WallpaperChanger.Core.Services;
 using WallpaperChanger.Infrastructure;
@@ -45,6 +46,17 @@ public static class Localizer
         AppLanguage.English => CultureInfo.GetCultureInfo(AppAppearance.ENGLISH),
         _ => CultureInfo.GetCultureInfo(AppAppearance.JAPANESE),
     };
+
+    /// <summary>
+    /// 画面の部品（<see cref="System.Windows.FrameworkElement.Language"/>）に設定する、今の表示言語。
+    /// WPF の既定は Windows の言語にかかわらず en-US で、漢字が中国語の字形で表示されることがあるため、
+    /// ウィンドウとトレイのメニューに設定する。
+    /// </summary>
+    public static XmlLanguage CurrentXmlLanguage => GetXmlLanguage(CurrentLanguage);
+
+    /// <summary>表示言語に当たる、画面の部品の言語。</summary>
+    public static XmlLanguage GetXmlLanguage(AppLanguage language) =>
+        XmlLanguage.GetLanguage(GetCulture(language).IetfLanguageTag);
 
     /// <summary>
     /// 表示言語を反映する。どのスレッドから取り出しても同じ言語になるよう、リソースのカルチャを明示する

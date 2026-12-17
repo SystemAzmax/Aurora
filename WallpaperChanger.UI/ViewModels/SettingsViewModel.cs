@@ -1,4 +1,5 @@
 ﻿using System.Collections.ObjectModel;
+using System.Windows.Markup;
 using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -448,14 +449,23 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
     /// <summary>設定の表示言語。変更はアプリの再起動後に反映する。</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsLanguageRestartRequired))]
     public partial LanguageOption SelectedLanguage { get; set; }
 
     /// <summary>
-    /// 選んだ表示言語が、起動したときの言語と違うか（起動し直すと切り替わることを知らせる）。
-    /// 選んだ言語を元に戻したときは false になる。
+    /// 保存した表示言語が、起動したときの言語と違うか（起動し直すと切り替わることを知らせる）。
+    /// 保存が済んでから変わるため、保存に失敗したときは出ない。言語を元に戻したときは false になる。
     /// </summary>
-    public bool IsLanguageRestartRequired => Localizer.Resolve(SelectedLanguage.Language) != Localizer.CurrentLanguage;
+    public bool IsLanguageRestartRequired => Localizer.Resolve(_settingsService.Current.Language) != Localizer.CurrentLanguage;
+
+    /// <summary>再起動の案内の文。起動し直したあとの言語（保存した言語）で出す。</summary>
+    public string LanguageRestartRequiredText =>
+        Localizer.Get(nameof(Strings.LanguageRestartRequired), _settingsService.Current.Language);
+
+    /// <summary>「今すぐ再起動」のボタンの文。起動し直したあとの言語（保存した言語）で出す。</summary>
+    public string RestartNowText => Localizer.Get(nameof(Strings.RestartNow), _settingsService.Current.Language);
+
+    /// <summary>再起動の案内の言語（漢字の字形を、案内の文の言語に合わせるため）。</summary>
+    public XmlLanguage RestartXmlLanguage => Localizer.GetXmlLanguage(_settingsService.Current.Language);
 
     // ---- 表示しない画像 ----
 
@@ -1108,8 +1118,43 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
             return;
         }
 
-        // 再起動が要ることは、画面の InfoBar（IsLanguageRestartRequired）で知らせる
-        _ = ExecuteSafelyAsync(Strings.OperationSaveLanguage, () => _settingsService.UpdateAsync(s => s with { Language = value.Language }));
+        // 再起動が要ることは、保存が済んでから画面の InfoBar（IsLanguageRestartRequired）で知らせる
+        _ = ExecuteSafelyAsync(Strings.OperationSaveLanguage, async () =>
+        {
+            try
+            {
+                await _settingsService.UpdateAsync(s => s with { Language = value.Language });
+            }
+            catch
+            {
+                // 保存できなかったときは、選択を保存されている言語に戻す（戻すときは保存し直さない）
+                RestoreSavedLanguage();
+                throw;
+            }
+
+            NotifyLanguageRestartChanged();
+        });
+    }
+
+    private void RestoreSavedLanguage()
+    {
+        _isLoading = true;
+        try
+        {
+            SelectedLanguage = LanguageOption.From(_settingsService.Current.Language);
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private void NotifyLanguageRestartChanged()
+    {
+        OnPropertyChanged(nameof(IsLanguageRestartRequired));
+        OnPropertyChanged(nameof(LanguageRestartRequiredText));
+        OnPropertyChanged(nameof(RestartNowText));
+        OnPropertyChanged(nameof(RestartXmlLanguage));
     }
 
     /// <summary>
@@ -1584,6 +1629,9 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
             {
                 LoadExcludedImages();
                 LoadCopySources();
+
+                // 設定の読み込み（インポート）で言語が変わったときも、再起動の案内を合わせる
+                NotifyLanguageRestartChanged();
             }
         });
 

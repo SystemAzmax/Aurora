@@ -4,6 +4,7 @@ using WallpaperChanger.Core.Interfaces;
 using WallpaperChanger.Core.Models;
 using WallpaperChanger.Core.Services;
 using WallpaperChanger.Tests.Fakes;
+using WallpaperChanger.UI.Resources;
 using WallpaperChanger.UI.Services;
 using WallpaperChanger.UI.ViewModels;
 
@@ -597,6 +598,35 @@ public sealed class SettingsViewModelTests : IDisposable
 
         Assert.Equal(AppLanguage.Japanese, _settings.Current.Language);
         Assert.False(_sut.IsLanguageRestartRequired);
+    }
+
+    [Fact]
+    public async Task 再起動の案内は起動し直したあとの言語で出す()
+    {
+        await _sut.InitializeCommand.ExecuteAsync(null);
+
+        _sut.SelectedLanguage = LanguageOption.From(AppLanguage.English);
+
+        // 起動したときの言語（テストでは日本語）ではなく、選んだ英語で案内する
+        Assert.Equal(Localizer.Get(nameof(Strings.LanguageRestartRequired), AppLanguage.English), _sut.LanguageRestartRequiredText);
+        Assert.Equal(Localizer.Get(nameof(Strings.RestartNow), AppLanguage.English), _sut.RestartNowText);
+        Assert.Equal("en-us", _sut.RestartXmlLanguage.IetfLanguageTag, ignoreCase: true);
+    }
+
+    [Fact]
+    public async Task 表示言語を保存できなかったときは再起動を案内せず選択を戻す()
+    {
+        await _sut.InitializeCommand.ExecuteAsync(null);
+        _settings.UpdateException = new IOException("ディスクがいっぱいです");
+        var changed = new List<string?>();
+        _sut.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        _sut.SelectedLanguage = LanguageOption.From(AppLanguage.English);
+
+        Assert.Equal(AppLanguage.System, _settings.Current.Language);
+        Assert.Equal(AppLanguage.System, _sut.SelectedLanguage.Language);
+        Assert.False(_sut.IsLanguageRestartRequired);
+        Assert.DoesNotContain(nameof(SettingsViewModel.IsLanguageRestartRequired), changed);
     }
 
     [Fact]

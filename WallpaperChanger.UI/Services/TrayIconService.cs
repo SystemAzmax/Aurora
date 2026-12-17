@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using Hardcodet.Wpf.TaskbarNotification;
 using WallpaperChanger.Core.Interfaces;
+using WallpaperChanger.UI.Resources;
 using WallpaperChanger.UI.ViewModels;
 
 namespace WallpaperChanger.UI.Services;
@@ -32,10 +33,14 @@ internal sealed class TrayIconService(TrayIconViewModel viewModel) : ITrayIconSe
         var icon = (TaskbarIcon)Application.Current.FindResource(TrayIconResourceKey);
         icon.DataContext = _viewModel;
 
+        // メニューやツールチップの漢字を、表示言語の字形で出す（メニューは別のウィンドウに出るため、メニューにも設定する）
+        icon.Language = Localizer.CurrentXmlLanguage;
+
         // メニューは DataContext 設定後に取り付ける。メニュー自身にも先に設定しておくことで、
         // バインディングが一度も TaskbarIcon を参照しないようにする。
         var menu = (ContextMenu)Application.Current.FindResource(ContextMenuResourceKey);
         menu.DataContext = _viewModel;
+        menu.Language = Localizer.CurrentXmlLanguage;
         menu.Opened += OnContextMenuOpened;
         icon.ContextMenu = menu;
 

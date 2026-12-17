@@ -1,5 +1,6 @@
 using System.Windows;
 using Microsoft.Extensions.DependencyInjection;
+using WallpaperChanger.UI.Resources;
 using WallpaperChanger.UI.ViewModels;
 using WallpaperChanger.UI.Views;
 
@@ -33,6 +34,7 @@ internal sealed class SettingsWindowService(IServiceScopeFactory scopeFactory) :
         // コードビハインドを持たないため、生成された InitializeComponent をここで呼び出す
         var window = new SettingsWindow();
         window.InitializeComponent();
+        window.Language = Localizer.CurrentXmlLanguage;
         window.DataContext = viewModel;
         window.Closed += OnWindowClosed;
 

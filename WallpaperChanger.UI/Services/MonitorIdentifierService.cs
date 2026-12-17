@@ -5,6 +5,7 @@ using System.Windows.Interop;
 using Microsoft.Extensions.Logging;
 using WallpaperChanger.Core.Models;
 using WallpaperChanger.UI.Interop;
+using WallpaperChanger.UI.Resources;
 using WallpaperChanger.UI.ViewModels;
 using WallpaperChanger.UI.Views;
 
@@ -63,6 +64,7 @@ internal sealed partial class MonitorIdentifierService(TimeProvider timeProvider
         MonitorInfo monitor = identification.Monitor;
         var window = new MonitorNumberWindow();
         window.InitializeComponent();
+        window.Language = Localizer.CurrentXmlLanguage;
         window.DataContext = new MonitorNumberViewModel(
             identification.Number, monitor.DisplayName, monitor.ResolutionText, identification.IsSelected);
 

@@ -57,6 +57,14 @@ public partial class LocalizationTests
         Assert.Equal("en-US", Localizer.GetCulture(AppLanguage.English).Name);
     }
 
+    [Fact]
+    public void 画面の部品の言語は表示言語に合わせる()
+    {
+        // WPF の既定（en-US）のままだと、漢字が中国語の字形になることがあるため
+        Assert.Equal("ja-jp", Localizer.GetXmlLanguage(AppLanguage.Japanese).IetfLanguageTag, ignoreCase: true);
+        Assert.Equal("en-us", Localizer.GetXmlLanguage(AppLanguage.English).IetfLanguageTag, ignoreCase: true);
+    }
+
     [Theory]
     [InlineData(AppLanguage.Japanese, "en-US", AppLanguage.Japanese)]
     [InlineData(AppLanguage.English, "ja-JP", AppLanguage.English)]

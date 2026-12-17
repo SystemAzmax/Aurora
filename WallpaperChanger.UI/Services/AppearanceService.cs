@@ -29,12 +29,21 @@ internal sealed class AppearanceService(IHostApplicationLifetime applicationLife
         }
 
 #pragma warning disable WPF0001 // ThemeMode は試験段階の機能
-        app.ThemeMode = theme switch
+        ThemeMode mode = theme switch
         {
             AppTheme.Light => ThemeMode.Light,
             AppTheme.Dark => ThemeMode.Dark,
             _ => ThemeMode.System,
         };
+
+        // WPF は同じ値を入れてもテーマの辞書を作り直し、画面全体が作り直されるため、変わったときだけ入れる。
+        // 設定はどれを保存しても変更が通知されるので、テーマ以外の保存のたびに作り直さないようにする
+        if (app.ThemeMode == mode)
+        {
+            return;
+        }
+
+        app.ThemeMode = mode;
 #pragma warning restore WPF0001
     }
 
