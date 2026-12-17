@@ -303,7 +303,7 @@ public sealed class JsonSettingsServiceTests : IDisposable
         Assert.Equal(AppSettings.DefaultIntervalMinutes, sut.Current.IntervalMinutes);
         Assert.False(File.Exists(_filePath));
         string backup = Assert.Single(Directory.GetFiles(Path.GetDirectoryName(_filePath)!, "*.corrupt"));
-        Assert.Contains(backup, sut.LoadWarning, StringComparison.Ordinal);
+        Assert.Equal($"設定ファイルが壊れていたため、既定の設定で起動しました。壊れたファイルは次の場所に退避しました: {backup}", sut.LoadWarning);
     }
 
     [Fact]
@@ -349,7 +349,7 @@ public sealed class JsonSettingsServiceTests : IDisposable
         }
 
         Assert.Equal(AppSettings.DefaultIntervalMinutes, sut.Current.IntervalMinutes);
-        Assert.NotNull(sut.LoadWarning);
+        Assert.StartsWith("設定ファイルを読み込めなかったため、既定の設定で起動しました。", sut.LoadWarning, StringComparison.Ordinal);
 
         await sut.UpdateAsync(s => s.WithInterval(5), ct);
 
@@ -395,7 +395,9 @@ public sealed class JsonSettingsServiceTests : IDisposable
         }
 
         Assert.Equal(AppSettings.DefaultIntervalMinutes, sut.Current.IntervalMinutes);
-        Assert.NotNull(sut.LoadWarning);
+        Assert.Equal(
+            "設定ファイルが壊れていたため、既定の設定で起動しました。設定を変更すると、壊れたファイルを退避してから保存します。",
+            sut.LoadWarning);
         Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(_filePath)!, "*.corrupt"));
 
         await sut.UpdateAsync(s => s.WithInterval(5), ct);

@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using WallpaperChanger.Core.Interfaces;
 using WallpaperChanger.Core.Models;
+using WallpaperChanger.Infrastructure.Resources;
 
 namespace WallpaperChanger.Infrastructure.Settings;
 
@@ -29,7 +30,10 @@ internal sealed partial class JsonSettingsService : ISettingsService, IDisposabl
     private readonly ILogger<JsonSettingsService> _logger;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private AppSettings _current = new();
-    private volatile string? _loadWarning;
+    /// <summary>
+    /// 既定値で起動した理由の文言を作る。表示するときの言語（読み込んだ設定の表示言語）で作るよう、文言ではなく作り方を持つ。
+    /// </summary>
+    private volatile Func<string>? _loadWarning;
 
     /// <summary>
     /// 読み込めなかった（または退避できなかった）設定ファイルが残っているため、上書きする前に退避する必要があるか。
@@ -51,7 +55,7 @@ internal sealed partial class JsonSettingsService : ISettingsService, IDisposabl
 
     public AppSettings Current => Volatile.Read(ref _current);
 
-    public string? LoadWarning => _loadWarning;
+    public string? LoadWarning => _loadWarning?.Invoke();
 
     public async Task LoadAsync(CancellationToken cancellationToken = default)
     {
@@ -185,7 +189,8 @@ internal sealed partial class JsonSettingsService : ISettingsService, IDisposabl
                 // 内容は無事な可能性があるため、上書きして失わないよう保存前に退避する
                 _backupBeforeWrite = true;
                 LogSettingsUnreadable(ex, _filePath);
-                _loadWarning = $"設定ファイルを読み込めなかったため、既定の設定で起動しました。設定を変更すると、元のファイルを退避してから保存します。（{ex.Message}）";
+                string reason = ex.Message;
+                _loadWarning = () => InfrastructureLocalization.Format(Strings.SettingsUnreadableFormat, reason);
                 return new AppSettings();
             }
             catch (JsonException ex)
@@ -216,14 +221,14 @@ internal sealed partial class JsonSettingsService : ISettingsService, IDisposabl
         {
             File.Move(_filePath, backupPath, overwrite: true);
             LogSettingsCorrupted(exception, backupPath);
-            _loadWarning = $"設定ファイルが壊れていたため、既定の設定で起動しました。壊れたファイルは次の場所に退避しました: {backupPath}";
+            _loadWarning = () => InfrastructureLocalization.Format(Strings.SettingsCorruptedMovedFormat, backupPath);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             // 退避できなくても起動は続け、最初に保存するときにもう一度退避を試みる
             _backupBeforeWrite = true;
             LogCorruptedBackupFailed(ex, _filePath);
-            _loadWarning = "設定ファイルが壊れていたため、既定の設定で起動しました。設定を変更すると、壊れたファイルを退避してから保存します。";
+            _loadWarning = () => Strings.SettingsCorruptedNotMoved;
         }
 
         return new AppSettings();

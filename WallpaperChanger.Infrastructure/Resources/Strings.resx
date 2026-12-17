@@ -55,4 +55,15 @@
   <data name="WallpaperFileNotFound" xml:space="preserve">
     <value>壁紙に指定した画像ファイルが見つかりません。</value>
   </data>
+  <data name="SettingsUnreadableFormat" xml:space="preserve">
+    <value>設定ファイルを読み込めなかったため、既定の設定で起動しました。設定を変更すると、元のファイルを退避してから保存します。（{0}）</value>
+    <comment>{0}: エラーの内容</comment>
+  </data>
+  <data name="SettingsCorruptedMovedFormat" xml:space="preserve">
+    <value>設定ファイルが壊れていたため、既定の設定で起動しました。壊れたファイルは次の場所に退避しました: {0}</value>
+    <comment>{0}: 退避したファイルのパス</comment>
+  </data>
+  <data name="SettingsCorruptedNotMoved" xml:space="preserve">
+    <value>設定ファイルが壊れていたため、既定の設定で起動しました。設定を変更すると、壊れたファイルを退避してから保存します。</value>
+  </data>
 </root>

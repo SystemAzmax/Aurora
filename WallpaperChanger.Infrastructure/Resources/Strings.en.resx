@@ -48,4 +48,13 @@
   <data name="WallpaperFileNotFound" xml:space="preserve">
     <value>The image file set as the wallpaper was not found.</value>
   </data>
+  <data name="SettingsUnreadableFormat" xml:space="preserve">
+    <value>The settings file couldn't be read, so the app started with the default settings. When you change a setting, the original file will be backed up before saving. ({0})</value>
+  </data>
+  <data name="SettingsCorruptedMovedFormat" xml:space="preserve">
+    <value>The settings file was damaged, so the app started with the default settings. The damaged file was moved to: {0}</value>
+  </data>
+  <data name="SettingsCorruptedNotMoved" xml:space="preserve">
+    <value>The settings file was damaged, so the app started with the default settings. When you change a setting, the damaged file will be backed up before saving.</value>
+  </data>
 </root>
