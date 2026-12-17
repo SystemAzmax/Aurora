@@ -45,8 +45,8 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     private CancellationTokenSource? _previewCts;
     private bool _isLoading;
 
-    /// <summary>表示言語を保存し始めた回数。保存に失敗したときに、それが最後に選んだ言語の保存かを見分ける。UI スレッドだけで使う。</summary>
-    private int _languageSaveCount;
+    /// <summary>終わっていない表示言語の保存の数。0 になったときに、選択を保存されている言語に合わせる。UI スレッドだけで使う。</summary>
+    private int _pendingLanguageSaves;
     private bool _disposed;
 
     public SettingsViewModel(
@@ -1122,23 +1122,22 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         }
 
         // 再起動が要ることは、保存が済んでから画面の InfoBar（IsLanguageRestartRequired）で知らせる
-        int save = ++_languageSaveCount;
+        _pendingLanguageSaves++;
         _ = ExecuteSafelyAsync(Strings.OperationSaveLanguage, async () =>
         {
             try
             {
                 await _settingsService.UpdateAsync(s => s with { Language = value.Language });
             }
-            catch
+            finally
             {
-                // 保存できなかったときは、選択を保存されている言語に戻す（戻すときは保存し直さない）。
-                // あとから選んだ言語の保存が続いているときは、その結果に任せて戻さない（戻すと、あとの保存と選択がずれる）
-                if (save == _languageSaveCount)
+                // 続いている保存がすべて終わったら、選択を保存されている言語に合わせる（合わせるときは保存し直さない）。
+                // 保存に失敗したときは選択が戻る。保存の終わる順番が選んだ順と違っても、最後には保存した言語と選択がそろう。
+                // 保存が続いている間は合わせない（あとの保存の結果で、保存されている言語が変わるため）
+                if (--_pendingLanguageSaves == 0)
                 {
                     RestoreSavedLanguage();
                 }
-
-                throw;
             }
 
             NotifyLanguageRestartChanged();

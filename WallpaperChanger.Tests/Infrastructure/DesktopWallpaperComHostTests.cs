@@ -182,7 +182,15 @@ public sealed class DesktopWallpaperComHostTests : IDisposable
 
         // 新しいスレッドで、ほかの呼び出しが動いている間に、新しい壁紙の設定を待たせる
         using var busy = new ManualResetEventSlim();
-        Task blocker = sut.InvokeAsync(_ => busy.Wait(TimeSpan.FromSeconds(5)), ct);
+        using var blockerStarted = new ManualResetEventSlim();
+        Task blocker = sut.InvokeAsync(_ =>
+        {
+            blockerStarted.Set();
+            busy.Wait(TimeSpan.FromSeconds(5));
+        }, ct);
+
+        // ほかの呼び出しが取り出されて動き出してから数える（積まれたままだと、下で待つ数に混ざる）
+        await WaitUntilAsync(() => blockerStarted.IsSet, ct);
         Task newer = sut.InvokeStateChangeAsync("wallpaper:A", _ => applied.Enqueue("A=new"), ct);
 
         // 見捨てた呼び出しが終わり、設定し直す処理が、新しい設定のあとに積まれる

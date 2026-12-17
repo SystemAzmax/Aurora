@@ -654,6 +654,31 @@ public sealed class SettingsViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task あとに選んだ言語の保存が先に失敗しても最後には保存した言語に選択を合わせる()
+    {
+        await _sut.InitializeCommand.ExecuteAsync(null);
+        var first = new TaskCompletionSource();
+        var second = new TaskCompletionSource();
+        var saves = new Queue<Task>([first.Task, second.Task]);
+        _settings.BeforeUpdate = saves.Dequeue;
+
+        _sut.SelectedLanguage = LanguageOption.From(AppLanguage.English);
+        _sut.SelectedLanguage = LanguageOption.From(AppLanguage.Japanese);
+
+        // 日本語の保存が先に失敗する。英語の保存が続いているので、まだ選択は戻さない
+        second.SetException(new IOException("ディスクがいっぱいです"));
+        await WaitUntilAsync(() => _sut.IsStatusError);
+        Assert.Equal(AppLanguage.Japanese, _sut.SelectedLanguage.Language);
+
+        // 英語の保存が済むと、選択と再起動の案内を、保存した英語に合わせる
+        first.SetResult();
+        await WaitUntilAsync(() => _sut.SelectedLanguage.Language == AppLanguage.English);
+
+        Assert.Equal(AppLanguage.English, _settings.Current.Language);
+        Assert.True(_sut.IsLanguageRestartRequired);
+    }
+
+    [Fact]
     public async Task テーマを保存する()
     {
         await _sut.InitializeCommand.ExecuteAsync(null);
