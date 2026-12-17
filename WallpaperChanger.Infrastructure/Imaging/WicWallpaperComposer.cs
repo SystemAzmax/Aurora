@@ -91,7 +91,7 @@ internal sealed partial class WicWallpaperComposer : IWallpaperComposer
             // 拡大する場合は元の大きさのままデコードし、モニターごとに切り抜いてから拡大する
             // （モニター全体を囲む大きさに拡大してからだと、横に長い並びでメモリを使いすぎるため）
             return placement.ScaledWidth <= width ? (placement.ScaledWidth, placement.ScaledHeight) : (width, height);
-        });
+        }, cancellationToken);
 
         // 計算上の拡大縮小後の座標から、デコードした画像の座標への倍率
         double scaleX = (double)image.PixelWidth / placement!.ScaledWidth;
@@ -203,7 +203,7 @@ internal sealed partial class WicWallpaperComposer : IWallpaperComposer
                     return;
                 }
 
-                (FormatConvertedBitmap tileImage, int offsetX, int offsetY) = LoadTileImage(imagePath, tile.Width, tile.Height, request.Fit);
+                (FormatConvertedBitmap tileImage, int offsetX, int offsetY) = LoadTileImage(imagePath, tile.Width, tile.Height, request.Fit, cancellationToken);
                 if (tileImage.PixelWidth < tile.Width || tileImage.PixelHeight < tile.Height)
                 {
                     // 全体表示・中央表示で画像がマスを覆わない部分は、画像の無いマスと同じ色にする
@@ -225,14 +225,15 @@ internal sealed partial class WicWallpaperComposer : IWallpaperComposer
     /// 画像を読み込み、指定の方法でタイルに収まるように拡大縮小・切り抜きする（Bgr32）。
     /// 戻り値の画像はタイル以下の大きさで、タイル内のどこに置くかを合わせて返す。
     /// </summary>
-    private (FormatConvertedBitmap Image, int OffsetX, int OffsetY) LoadTileImage(string imagePath, int tileWidth, int tileHeight, ImageFit fit)
+    private (FormatConvertedBitmap Image, int OffsetX, int OffsetY) LoadTileImage(
+        string imagePath, int tileWidth, int tileHeight, ImageFit fit, CancellationToken cancellationToken)
     {
         ImagePlacement placement = default;
         BitmapSource scaled = DecodeOriented(imagePath, (width, height) =>
         {
             placement = TileLayout.CalculatePlacement(width, height, tileWidth, tileHeight, fit);
             return (placement.ScaledWidth, placement.ScaledHeight);
-        });
+        }, cancellationToken);
 
         // タイルからはみ出す部分を切り抜き、合成バッファと同じ形式に変換する
         // （デコード結果の大きさが計算と 1 ピクセルずれても、画像とタイルの範囲に収める）
@@ -254,7 +255,9 @@ internal sealed partial class WicWallpaperComposer : IWallpaperComposer
     /// 大きな写真でもメモリを抑えられるよう、<paramref name="decodeSize"/> が返す大きさで直接デコードする。
     /// </summary>
     /// <param name="decodeSize">向きを反映した元の幅・高さから、デコードする幅・高さ（向きを反映した後）を決める。</param>
-    private BitmapSource DecodeOriented(string imagePath, Func<int, int, (int Width, int Height)> decodeSize)
+    /// <param name="cancellationToken">大きな画像のデコードの順番を待つ間のキャンセル。</param>
+    private BitmapSource DecodeOriented(
+        string imagePath, Func<int, int, (int Width, int Height)> decodeSize, CancellationToken cancellationToken)
     {
         try
         {
@@ -294,7 +297,8 @@ internal sealed partial class WicWallpaperComposer : IWallpaperComposer
             bool isLarge = (long)header.PixelWidth * header.PixelHeight > _options.LargeImagePixelCount;
             if (isLarge)
             {
-                LargeImageDecodeGate.Wait();
+                // ほかの大きな画像のデコードを待つ間も、設定の変更や終了でキャンセルできるようにする
+                LargeImageDecodeGate.Wait(cancellationToken);
             }
 
             BitmapImage decoded;

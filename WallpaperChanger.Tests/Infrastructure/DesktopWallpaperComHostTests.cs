@@ -138,6 +138,64 @@ public sealed class DesktopWallpaperComHostTests : IDisposable
     }
 
     [Fact]
+    public async Task 失敗した状態の変更は覚えず設定し直さない()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        using DesktopWallpaperComHost sut = CreateSut(TimeSpan.FromMilliseconds(300));
+        var applied = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        await sut.InvokeStateChangeAsync("wallpaper:A", _ => applied.Enqueue("A=1"), ct);
+
+        // 画像が消えていたなどで失敗した設定
+        await Assert.ThrowsAsync<FileNotFoundException>(() => sut.InvokeStateChangeAsync(
+            "wallpaper:A", _ => throw new FileNotFoundException(), ct));
+
+        Task hung = sut.InvokeStateChangeAsync("wallpaper:B", _ =>
+        {
+            _release.Wait();
+            applied.Enqueue("B=late");
+        }, ct);
+        await Assert.ThrowsAsync<TimeoutException>(() => hung.WaitAsync(TimeSpan.FromSeconds(10), ct));
+        _release.Set();
+
+        // 見捨てたあとで成功した B は覚えないため、設定し直すのは成功していた A=1 だけ
+        await WaitUntilAsync(() => applied.Count >= 3, ct);
+        await sut.InvokeAsync(_ => 0, ct);
+        Assert.Equal(["A=1", "B=late", "A=1"], applied);
+    }
+
+    [Fact]
+    public async Task 設定し直す前にキューにあった新しい設定を古い内容で上書きしない()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        using DesktopWallpaperComHost sut = CreateSut(TimeSpan.FromSeconds(1));
+        var applied = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        await sut.InvokeStateChangeAsync("wallpaper:A", _ => applied.Enqueue("A=old"), ct);
+
+        Task hung = sut.InvokeStateChangeAsync("wallpaper:A", _ =>
+        {
+            _release.Wait();
+            applied.Enqueue("A=hung");
+        }, ct);
+        await Assert.ThrowsAsync<TimeoutException>(() => hung.WaitAsync(TimeSpan.FromSeconds(10), ct));
+
+        // 新しいスレッドで、ほかの呼び出しが動いている間に、新しい壁紙の設定を待たせる
+        using var busy = new ManualResetEventSlim();
+        Task blocker = sut.InvokeAsync(_ => busy.Wait(TimeSpan.FromSeconds(5)), ct);
+        Task newer = sut.InvokeStateChangeAsync("wallpaper:A", _ => applied.Enqueue("A=new"), ct);
+
+        // 見捨てた呼び出しが終わり、設定し直す処理が、新しい設定のあとに積まれる
+        _release.Set();
+        await WaitUntilAsync(() => applied.Contains("A=hung"), ct);
+        await Task.Delay(100, ct);
+        busy.Set();
+        await Task.WhenAll(blocker, newer).WaitAsync(TimeSpan.FromSeconds(10), ct);
+
+        await WaitUntilAsync(() => applied.Count >= 4, ct);
+        await sut.InvokeAsync(_ => 0, ct);
+        Assert.Equal(["A=old", "A=hung", "A=new", "A=new"], applied);
+    }
+
+    [Fact]
     public async Task 状態を変えない呼び出しが遅れて終わっても設定し直さない()
     {
         CancellationToken ct = TestContext.Current.CancellationToken;

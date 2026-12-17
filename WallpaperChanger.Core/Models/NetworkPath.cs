@@ -10,7 +10,8 @@ public static class NetworkPath
     /// <summary>
     /// ネットワーク上のパスか。<c>\\server\share</c>、<c>\\?\UNC\...</c> などの UNC パスと、
     /// ネットワークドライブに割り当てたドライブ文字のパスを、ネットワーク上とみなす。
-    /// <c>\\?\C:\</c> のようにドライブ文字を持つ長いパスは、そのドライブで判定する。
+    /// <c>\\?\</c>、<c>\\.\</c>、<c>\??\</c> で始まるパスは、<c>\\?\C:\</c> のようにドライブ文字が続く場合だけ、そのドライブで判定し、
+    /// それ以外（<c>\??\UNC\server\share</c> など）はすべてネットワーク上とみなす。
     /// </summary>
     public static bool IsNetwork(string path) => IsNetwork(path, IsNetworkDrive);
 
@@ -24,7 +25,11 @@ public static class NetworkPath
         }
 
         string normalized = path.Trim().Replace('/', '\\');
-        if (normalized.StartsWith(@"\\?\", StringComparison.Ordinal) || normalized.StartsWith(@"\\.\", StringComparison.Ordinal))
+
+        // \\?\ と \\.\ は Win32 のデバイスパス、\??\ は NT のオブジェクト名前空間のパス。どれも UNC を指せる
+        if (normalized.StartsWith(@"\\?\", StringComparison.Ordinal)
+            || normalized.StartsWith(@"\\.\", StringComparison.Ordinal)
+            || normalized.StartsWith(@"\??\", StringComparison.Ordinal))
         {
             string rest = normalized[4..];
             if (!HasDriveLetter(rest))

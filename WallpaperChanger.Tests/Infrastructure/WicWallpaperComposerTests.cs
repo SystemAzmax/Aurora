@@ -474,6 +474,35 @@ public sealed class WicWallpaperComposerTests : IDisposable
         AssertColor(result, 150, 150, Colors.Red);
     }
 
+    [Fact]
+    public async Task 大きな画像のデコードの順番を待つ間もキャンセルできる()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        string red = CreateImage("red.png", 64, 64, Colors.Red, new PngBitmapEncoder());
+        WicWallpaperComposer sut = CreateSut(largeImagePixelCount: 1);
+
+        // ほかの大きな画像をデコードしている状態にする
+        var gate = (SemaphoreSlim)typeof(WicWallpaperComposer)
+            .GetField("LargeImageDecodeGate", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!
+            .GetValue(null)!;
+        Assert.True(await gate.WaitAsync(TimeSpan.FromSeconds(10), ct));
+        try
+        {
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            Task compose = sut.ComposeAsync(new("MON1", [red], 1, 1, 100, 100), cts.Token);
+            await Task.Delay(200, ct);
+            Assert.False(compose.IsCompleted); // 順番を待っている
+
+            await cts.CancelAsync();
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => compose.WaitAsync(TimeSpan.FromSeconds(5), ct));
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
     // ---- スパン ----
 
     [Fact]
