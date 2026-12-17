@@ -192,6 +192,15 @@ internal sealed partial class DesktopWallpaperComHost : IDisposable
     /// </remarks>
     private void OnAbandonedStateChangeCompleted(StaWorker worker)
     {
+        lock (_gate)
+        {
+            // 破棄したあとは設定し直せない（呼び出しが ObjectDisposedException になり、不要な警告がログに出る）
+            if (_disposed)
+            {
+                return;
+            }
+        }
+
         LogReapplyingStates(worker.Id);
         _ = ReapplyAsync();
     }
@@ -285,7 +294,9 @@ internal sealed partial class DesktopWallpaperComHost : IDisposable
             {
                 T result = worker.ExecuteWithReconnect(func);
 
-                // 見捨てたあとで成功したものは覚えない（呼び出し元には失敗として伝えており、そのあとの状態のほうが新しい）
+                // 見捨てたあとで成功したものは覚えない（呼び出し元には失敗として伝えており、そのあとの状態のほうが新しい）。
+                // 制限時間の境目ぎりぎりで成功した場合も、ここまでに見捨てていれば覚えず、設定し直す処理で 1 つ前に成功した状態に戻す。
+                // 呼び出し元にはタイムアウトとして返しているため、「失敗した」という扱いと合わせる意図した動き（次の切り替えで新しい壁紙になる）
                 if (stateKey is not null && !worker.IsAbandoned)
                 {
                     owner.RecordState(stateKey, wallpaper => func(wallpaper));

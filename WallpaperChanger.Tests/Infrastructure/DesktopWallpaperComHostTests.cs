@@ -1,9 +1,11 @@
 using System.Runtime.InteropServices;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using NSubstitute;
 using WallpaperChanger.Infrastructure.DesktopWallpaper;
 using WallpaperChanger.Infrastructure.DesktopWallpaper.Interop;
+using WallpaperChanger.Tests.Fakes;
 
 namespace WallpaperChanger.Tests.Infrastructure;
 
@@ -196,6 +198,30 @@ public sealed class DesktopWallpaperComHostTests : IDisposable
     }
 
     [Fact]
+    public async Task 破棄したあとに見捨てた呼び出しが終わっても設定し直さず警告も出さない()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        var logger = new ListLogger<DesktopWallpaperComHost>();
+        DesktopWallpaperComHost sut = CreateSut(TimeSpan.FromMilliseconds(300), logger);
+        await sut.InvokeStateChangeAsync("wallpaper:A", _ => { }, ct);
+        var finished = new TaskCompletionSource();
+
+        Task hung = sut.InvokeStateChangeAsync("wallpaper:A", _ =>
+        {
+            _release.Wait();
+            finished.SetResult();
+        }, ct);
+        await Assert.ThrowsAsync<TimeoutException>(() => hung.WaitAsync(TimeSpan.FromSeconds(10), ct));
+        sut.Dispose();
+
+        _release.Set();
+        await finished.Task.WaitAsync(TimeSpan.FromSeconds(10), ct);
+        await Task.Delay(200, ct);
+
+        Assert.DoesNotContain(logger.Messages, m => m.Contains("設定し直", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task 状態を変えない呼び出しが遅れて終わっても設定し直さない()
     {
         CancellationToken ct = TestContext.Current.CancellationToken;
@@ -261,12 +287,12 @@ public sealed class DesktopWallpaperComHostTests : IDisposable
     private static COMException CreateComException(int hresult) => new($"HRESULT 0x{hresult:X8}", hresult);
 #pragma warning restore CA2201
 
-    private DesktopWallpaperComHost CreateSut(TimeSpan callTimeout) => new(
+    private DesktopWallpaperComHost CreateSut(TimeSpan callTimeout, ILogger<DesktopWallpaperComHost>? logger = null) => new(
         () =>
         {
             Interlocked.Increment(ref _createdCount);
             return Substitute.For<IDesktopWallpaper>();
         },
         Options.Create(new DesktopWallpaperOptions { CallTimeout = callTimeout }),
-        NullLogger<DesktopWallpaperComHost>.Instance);
+        logger ?? NullLogger<DesktopWallpaperComHost>.Instance);
 }
