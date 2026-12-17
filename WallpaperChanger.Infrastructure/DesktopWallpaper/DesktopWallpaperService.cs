@@ -21,7 +21,8 @@ internal sealed class DesktopWallpaperService(DesktopWallpaperComHost comHost) :
             throw new FileNotFoundException(Strings.WallpaperFileNotFound, fullPath);
         }
 
-        return _comHost.InvokeAsync(wallpaper => wallpaper.SetWallpaper(monitorId, fullPath), cancellationToken);
+        return _comHost.InvokeStateChangeAsync(
+            $"wallpaper:{monitorId}", wallpaper => wallpaper.SetWallpaper(monitorId, fullPath), cancellationToken);
     }
 
     public async Task<string?> GetWallpaperAsync(string monitorId, CancellationToken cancellationToken = default)
@@ -37,5 +38,5 @@ internal sealed class DesktopWallpaperService(DesktopWallpaperComHost comHost) :
     }
 
     public Task SetWallpaperEnabledAsync(bool enabled, CancellationToken cancellationToken = default) =>
-        _comHost.InvokeAsync(wallpaper => wallpaper.Enable(enabled), cancellationToken);
+        _comHost.InvokeStateChangeAsync("enabled", wallpaper => wallpaper.Enable(enabled), cancellationToken);
 }

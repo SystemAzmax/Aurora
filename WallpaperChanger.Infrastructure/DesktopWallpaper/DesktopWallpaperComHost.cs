@@ -13,6 +13,9 @@ namespace WallpaperChanger.Infrastructure.DesktopWallpaper;
 /// エクスプローラーの再起動で COM オブジェクトが切断された場合は再生成して 1 回だけ再試行する。
 /// エクスプローラーが応答せず呼び出しが <see cref="DesktopWallpaperOptions.CallTimeout"/> を超えた場合は、
 /// その呼び出しを <see cref="TimeoutException"/> で失敗させ、止まった STA スレッドを見捨てて新しいスレッドで続ける。
+/// 見捨てた呼び出しは、エクスプローラーが応答したあとで実際に実行されることがある（止められない）。
+/// 壁紙の設定や表示の切り替えが遅れて実行されると、そのあとに設定した新しい状態を古い状態で上書きするため、
+/// 状態を変える呼び出しは最後に頼まれた内容を覚えておき、見捨てた呼び出しが終わったら新しいスレッドで設定し直す。
 /// </summary>
 internal sealed partial class DesktopWallpaperComHost : IDisposable
 {
@@ -27,6 +30,11 @@ internal sealed partial class DesktopWallpaperComHost : IDisposable
     private StaWorker _worker; // _gate の内側で差し替える
     private int _workerCount;
     private bool _disposed;
+
+    /// <summary>
+    /// 状態を変える呼び出しの、状態ごと（モニターの壁紙、壁紙の表示）に最後に頼まれた内容。頼まれた順に並べる。_gate の内側で扱う。
+    /// </summary>
+    private readonly List<(string Key, Action<IDesktopWallpaper> Action)> _latestStates = [];
 
     public DesktopWallpaperComHost(IOptions<DesktopWallpaperOptions> options, ILogger<DesktopWallpaperComHost> logger)
         : this(() => (IDesktopWallpaper)new DesktopWallpaperCoClass(), options, logger)
@@ -50,29 +58,53 @@ internal sealed partial class DesktopWallpaperComHost : IDisposable
     public Task<T> InvokeAsync<T>(Func<IDesktopWallpaper, T> func, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(func);
-        cancellationToken.ThrowIfCancellationRequested();
+        return Enqueue(func, stateKey: null, cancellationToken);
+    }
 
-        var item = new WorkItem<T>(this, func, cancellationToken);
-        lock (_gate)
-        {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-            _worker.Add(item);
-        }
+    /// <summary>
+    /// 状態を変える呼び出し（壁紙の設定など）を実行する。同じ <paramref name="stateKey"/> の呼び出しは、最後のものだけを覚えておき、
+    /// タイムアウトで見捨てた呼び出しが遅れて実行されたときに、設定し直す。
+    /// </summary>
+    /// <param name="stateKey">変える状態の名前（例: モニターごとの壁紙）。同じ状態は、後の呼び出しが前の呼び出しを置き換える。</param>
+    public Task InvokeStateChangeAsync(string stateKey, Action<IDesktopWallpaper> action, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(stateKey);
+        ArgumentNullException.ThrowIfNull(action);
 
-        return item.Task;
+        return Enqueue(ToFunc(action), stateKey, cancellationToken);
     }
 
     public Task InvokeAsync(Action<IDesktopWallpaper> action, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(action);
 
-        return InvokeAsync<object?>(
-            wallpaper =>
+        return InvokeAsync(ToFunc(action), cancellationToken);
+    }
+
+    private static Func<IDesktopWallpaper, object?> ToFunc(Action<IDesktopWallpaper> action) => wallpaper =>
+    {
+        action(wallpaper);
+        return null;
+    };
+
+    private Task<T> Enqueue<T>(Func<IDesktopWallpaper, T> func, string? stateKey, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var item = new WorkItem<T>(this, func, isStateChange: stateKey is not null, cancellationToken);
+        lock (_gate)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            if (stateKey is not null)
             {
-                action(wallpaper);
-                return null;
-            },
-            cancellationToken);
+                _latestStates.RemoveAll(s => s.Key == stateKey);
+                _latestStates.Add((stateKey, wallpaper => func(wallpaper)));
+            }
+
+            _worker.Add(item);
+        }
+
+        return item.Task;
     }
 
     public void Dispose()
@@ -145,11 +177,55 @@ internal sealed partial class DesktopWallpaperComHost : IDisposable
         LogCallTimedOut(_callTimeout, worker.Id, pendingCount);
     }
 
+    /// <summary>
+    /// 見捨てたスレッドで、状態を変える呼び出しが遅れて終わったとき。そのあとに頼まれた状態を古い状態で上書きした可能性があるため、
+    /// 覚えておいた最新の状態を、頼まれた順に新しいスレッドで設定し直す。
+    /// </summary>
+    private void OnAbandonedStateChangeCompleted(StaWorker worker)
+    {
+        List<Action<IDesktopWallpaper>> actions;
+        lock (_gate)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            actions = [.. _latestStates.Select(s => s.Action)];
+        }
+
+        LogReapplyingStates(worker.Id, actions.Count);
+        foreach (Action<IDesktopWallpaper> action in actions)
+        {
+            _ = ReapplyAsync(action);
+        }
+    }
+
+    private async Task ReapplyAsync(Action<IDesktopWallpaper> action)
+    {
+        try
+        {
+            // 覚えておく内容は変わらないため、状態を変える呼び出しとしては登録し直さない
+            await InvokeAsync(action).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // 設定し直せなくても（壁紙の画像が消えた、破棄したなど）、次の切り替えで直るため、記録だけする
+            LogReapplyFailed(ex);
+        }
+    }
+
     private static bool IsDisconnected(int hresult) =>
         hresult is RpcEDisconnected or RpcSServerUnavailable or CoEObjNotConnected;
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "IDesktopWallpaper が切断されたため再接続します (HRESULT: 0x{HResult:X8})")]
     private partial void LogReconnecting(int hresult);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "見捨てた STA スレッド #{WorkerId} の呼び出しが遅れて終わったため、最新の状態 {Count} 件を設定し直します")]
+    private partial void LogReapplyingStates(int workerId, int count);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "見捨てた呼び出しのあとで、最新の状態を設定し直せませんでした")]
+    private partial void LogReapplyFailed(Exception exception);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "IDesktopWallpaper の STA スレッドが時間内に終了しませんでした")]
     private partial void LogThreadJoinTimeout();
@@ -167,7 +243,8 @@ internal sealed partial class DesktopWallpaperComHost : IDisposable
         public abstract void Fail(Exception exception);
     }
 
-    private sealed class WorkItem<T>(DesktopWallpaperComHost owner, Func<IDesktopWallpaper, T> func, CancellationToken cancellationToken)
+    private sealed class WorkItem<T>(
+        DesktopWallpaperComHost owner, Func<IDesktopWallpaper, T> func, bool isStateChange, CancellationToken cancellationToken)
         : WorkItem
     {
         private readonly TaskCompletionSource<T> _tcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -198,6 +275,12 @@ internal sealed partial class DesktopWallpaperComHost : IDisposable
                 // 例外は呼び出し元の Task へ伝播させる
                 _tcs.TrySetException(ex);
             }
+
+            // 見捨てたあとで終わった場合、例外でも途中まで反映された可能性があるため、設定し直す
+            if (isStateChange && worker.IsAbandoned)
+            {
+                owner.OnAbandonedStateChangeCompleted(worker);
+            }
         }
 
         public override void Fail(Exception exception) => _tcs.TrySetException(exception);
@@ -210,6 +293,7 @@ internal sealed partial class DesktopWallpaperComHost : IDisposable
         private readonly BlockingCollection<WorkItem> _queue = [];
         private readonly Thread _thread;
         private IDesktopWallpaper? _instance; // このスレッドからのみアクセスする
+        private volatile bool _abandoned;
 
         public StaWorker(DesktopWallpaperComHost owner, int id)
         {
@@ -225,6 +309,9 @@ internal sealed partial class DesktopWallpaperComHost : IDisposable
         }
 
         public int Id { get; }
+
+        /// <summary>タイムアウトで見捨てたスレッドか。</summary>
+        public bool IsAbandoned => _abandoned;
 
         public void Add(WorkItem item) => _queue.Add(item);
 
@@ -244,6 +331,7 @@ internal sealed partial class DesktopWallpaperComHost : IDisposable
         /// <summary>新しい作業を受け付けないようにし、まだ実行していない作業を取り出す。</summary>
         public List<WorkItem> Abandon()
         {
+            _abandoned = true;
             _queue.CompleteAdding();
 
             var pending = new List<WorkItem>();
@@ -261,8 +349,9 @@ internal sealed partial class DesktopWallpaperComHost : IDisposable
             {
                 return func(GetInstance());
             }
-            catch (COMException ex) when (IsDisconnected(ex.HResult))
+            catch (COMException ex) when (IsDisconnected(ex.HResult) && !_abandoned)
             {
+                // 見捨てたスレッドでは再試行しない（遅れてもう一度呼ぶと、新しいスレッドで設定した状態を上書きする）
                 _owner.LogReconnecting(ex.HResult);
                 ReleaseInstance();
                 return func(GetInstance());

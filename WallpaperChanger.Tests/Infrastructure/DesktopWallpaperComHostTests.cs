@@ -111,6 +111,95 @@ public sealed class DesktopWallpaperComHostTests : IDisposable
     }
 
 #pragma warning disable CA2201 // COM の呼び出しが返す例外を再現するため、ランタイム予約の例外型を直接生成する
+    [Fact]
+    public async Task 見捨てた状態の変更が遅れて終わったら最新の状態を頼まれた順に設定し直す()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        using DesktopWallpaperComHost sut = CreateSut(TimeSpan.FromMilliseconds(300));
+        var applied = new System.Collections.Concurrent.ConcurrentQueue<string>();
+
+        Task hung = sut.InvokeStateChangeAsync("wallpaper:A", _ =>
+        {
+            _release.Wait(); // エクスプローラーが応答しない状態
+            applied.Enqueue("A=old");
+        }, ct);
+        await Assert.ThrowsAsync<TimeoutException>(() => hung.WaitAsync(TimeSpan.FromSeconds(10), ct));
+
+        // 新しいスレッドで、新しい壁紙と表示の状態を設定する
+        await sut.InvokeStateChangeAsync("wallpaper:A", _ => applied.Enqueue("A=new"), ct);
+        await sut.InvokeStateChangeAsync("enabled", _ => applied.Enqueue("enabled"), ct);
+        Assert.Equal(["A=new", "enabled"], applied);
+
+        // 止まっていた呼び出しが遅れて実行され、古い壁紙に戻る
+        _release.Set();
+
+        await WaitUntilAsync(() => applied.Count >= 5, ct);
+        Assert.Equal(["A=new", "enabled", "A=old", "A=new", "enabled"], applied);
+    }
+
+    [Fact]
+    public async Task 状態を変えない呼び出しが遅れて終わっても設定し直さない()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        using DesktopWallpaperComHost sut = CreateSut(TimeSpan.FromMilliseconds(300));
+        int applied = 0;
+        await sut.InvokeStateChangeAsync("wallpaper:A", _ => Interlocked.Increment(ref applied), ct);
+
+        var finished = new TaskCompletionSource();
+        Task<int> hung = sut.InvokeAsync(_ =>
+        {
+            _release.Wait();
+            finished.SetResult();
+            return 0;
+        }, ct);
+        await Assert.ThrowsAsync<TimeoutException>(() => hung.WaitAsync(TimeSpan.FromSeconds(10), ct));
+
+        _release.Set();
+        await finished.Task.WaitAsync(TimeSpan.FromSeconds(10), ct);
+
+        // 設定し直す場合は新しいスレッドに積まれるため、そのあとの呼び出しが終わった時点で反映されている
+        await sut.InvokeAsync(_ => 0, ct);
+        Assert.Equal(1, applied);
+    }
+
+    [Fact]
+    public async Task 見捨てたスレッドでは切断されても再試行しない()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        using DesktopWallpaperComHost sut = CreateSut(TimeSpan.FromMilliseconds(300));
+        int calls = 0;
+        var finished = new TaskCompletionSource();
+
+        Task<int> hung = sut.InvokeAsync(_ =>
+        {
+            if (Interlocked.Increment(ref calls) == 1)
+            {
+                _release.Wait();
+                finished.SetResult();
+                throw CreateComException(unchecked((int)0x80010108)); // RPC_E_DISCONNECTED
+            }
+
+            return 0;
+        }, ct);
+        await Assert.ThrowsAsync<TimeoutException>(() => hung.WaitAsync(TimeSpan.FromSeconds(10), ct));
+
+        _release.Set();
+        await finished.Task.WaitAsync(TimeSpan.FromSeconds(10), ct);
+        await Task.Delay(200, ct);
+
+        Assert.Equal(1, calls);
+    }
+
+    private static async Task WaitUntilAsync(Func<bool> condition, CancellationToken cancellationToken)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(10));
+        while (!condition())
+        {
+            await Task.Delay(20, timeout.Token);
+        }
+    }
+
     private static COMException CreateComException(int hresult) => new($"HRESULT 0x{hresult:X8}", hresult);
 #pragma warning restore CA2201
 
