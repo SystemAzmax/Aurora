@@ -66,6 +66,7 @@ public interface IWallpaperComposer
 
     /// <summary>
     /// 接続されていないモニターの合成画像のうち、一定期間更新されていないものを削除する（後片付けのため、失敗しても例外にしない）。
+    /// 保存に失敗して残った一時ファイルも、しばらく経ったものを削除する。
     /// </summary>
     /// <param name="connectedMonitorIds">現在接続されているモニターの ID。これらの合成画像は削除しない。</param>
     void DeleteDisconnectedMonitorFiles(IReadOnlyCollection<string> connectedMonitorIds);

@@ -411,6 +411,50 @@ public sealed class WicWallpaperComposerTests : IDisposable
         Assert.True(File.Exists(disconnectedRecent)); // 再接続に備えて保存期間内は残す
     }
 
+    [Fact]
+    public void 後片付けでは保存に失敗して残った古い一時ファイルを削除する()
+    {
+        Directory.CreateDirectory(_outputDirectory);
+        DateTime now = _time.GetUtcNow().UtcDateTime;
+        string oldTemp = CreateFile("abc_20260101-000000-000.jpg.tmp", now - TimeSpan.FromHours(2));
+        string writingTemp = CreateFile("abc_20260101-000001-000.jpg.tmp", now - TimeSpan.FromMinutes(10));
+        string otherFile = CreateFile("other.tmp", now - TimeSpan.FromDays(1));
+        WicWallpaperComposer sut = CreateSut();
+
+        sut.DeleteDisconnectedMonitorFiles(["MON1"]);
+
+        Assert.False(File.Exists(oldTemp));
+        Assert.True(File.Exists(writingTemp)); // ほかの合成が書き込み中かもしれないため残す
+        Assert.True(File.Exists(otherFile));   // 合成画像の一時ファイルの形でないものは消さない
+
+        string CreateFile(string name, DateTime lastWriteTimeUtc)
+        {
+            string path = Path.Combine(_outputDirectory, name);
+            File.WriteAllBytes(path, [1]);
+            File.SetLastWriteTimeUtc(path, lastWriteTimeUtc);
+            return path;
+        }
+    }
+
+    [Fact]
+    public async Task 保存に失敗したら一時ファイルを残さない()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        string red = CreateImage("red.png", 64, 64, Colors.Red, new PngBitmapEncoder());
+        WicWallpaperComposer sut = CreateSut();
+        string first = await sut.ComposeAsync(new("MON1", [red], 2, 2, 100, 100), ct);
+
+        // 保存先のファイル名と同じ名前のフォルダを置き、一時ファイルを置き換えられないようにする
+        _time.Advance(TimeSpan.FromSeconds(1));
+        string next = Path.Combine(_outputDirectory, Path.GetFileName(first).Split('_')[0] + "_"
+            + _time.GetLocalNow().ToString("yyyyMMdd-HHmmss-fff", System.Globalization.CultureInfo.InvariantCulture) + ".jpg");
+        Directory.CreateDirectory(next);
+
+        await Assert.ThrowsAnyAsync<Exception>(() => sut.ComposeAsync(new("MON1", [red], 2, 2, 100, 100), ct));
+
+        Assert.Empty(Directory.GetFiles(_outputDirectory, "*.tmp"));
+    }
+
     // ---- スパン ----
 
     [Fact]

@@ -305,6 +305,9 @@ internal sealed partial class WicWallpaperComposer : IWallpaperComposer
         }
     }
 
+    /// <summary>後片付けで消す、残った一時ファイルの経過時間。合成の途中の一時ファイルを消さないよう、十分に長くする。</summary>
+    private static readonly TimeSpan LeftoverTempFileAge = TimeSpan.FromHours(1);
+
     private string Save(BitmapSource composite, string monitorId)
     {
         Directory.CreateDirectory(_options.OutputDirectory);
@@ -316,12 +319,22 @@ internal sealed partial class WicWallpaperComposer : IWallpaperComposer
 
         var encoder = new JpegBitmapEncoder { QualityLevel = Math.Clamp(_options.JpegQuality, 1, 100) };
         encoder.Frames.Add(BitmapFrame.Create(new FormatConvertedBitmap(composite, PixelFormats.Bgr24, null, 0)));
-        using (var stream = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None))
+        try
         {
-            encoder.Save(stream);
+            using (var stream = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                encoder.Save(stream);
+            }
+
+            File.Move(tempPath, outputPath, overwrite: true);
+        }
+        catch
+        {
+            // ディスクがいっぱいなどで失敗が続いても、一時ファイルがたまらないようにする
+            DeleteFile(tempPath);
+            throw;
         }
 
-        File.Move(tempPath, outputPath, overwrite: true);
         return outputPath;
     }
 
@@ -348,6 +361,22 @@ internal sealed partial class WicWallpaperComposer : IWallpaperComposer
         }
     }
 
+    /// <summary>
+    /// 失敗した保存の一時ファイルを消す。消せなくても、保存の失敗（元の例外）を優先するため投げない。
+    /// 残った一時ファイルは <see cref="DeleteDisconnectedMonitorFiles"/> で消す。
+    /// </summary>
+    private void DeleteFile(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            LogDeleteFailed(ex, path);
+        }
+    }
+
     public void DeleteDisconnectedMonitorFiles(IReadOnlyCollection<string> connectedMonitorIds)
     {
         ArgumentNullException.ThrowIfNull(connectedMonitorIds);
@@ -361,6 +390,20 @@ internal sealed partial class WicWallpaperComposer : IWallpaperComposer
             if (!directory.Exists)
             {
                 return;
+            }
+
+            // 保存に失敗して残った一時ファイル。ほかの合成が書き込み中のものを消さないよう、しばらく経ったものだけを消す
+            DateTime tempThreshold = _timeProvider.GetUtcNow().UtcDateTime - LeftoverTempFileAge;
+            foreach (FileInfo file in directory.EnumerateFiles("*_*.jpg.tmp").Where(f => f.LastWriteTimeUtc < tempThreshold))
+            {
+                try
+                {
+                    file.Delete();
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    LogDeleteFailed(ex, file.FullName);
+                }
             }
 
             foreach (FileInfo file in directory.EnumerateFiles("*_*.jpg"))
