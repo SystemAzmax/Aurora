@@ -1,4 +1,5 @@
 ﻿using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Microsoft.Extensions.Logging;
@@ -65,8 +66,11 @@ internal sealed partial class ImagePreviewLoader(IOptions<ImageSourceLimits> lim
             bitmap.Freeze();
             return ExifOrientation.Apply(bitmap, orientation);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or FileFormatException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or FileFormatException
+                                       or COMException or ArgumentException or InvalidOperationException or OverflowException)
         {
+            // 壊れた画像や細工された画像では、WIC が COMException などを投げることがある。
+            // 呼び出し元（設定画面）は例外を扱わないため、ここで止める
             // プレビューは補助機能のため、表示できない場合はプレースホルダーを表示する
             LogPreviewFailed(ex, imagePath);
             return null;

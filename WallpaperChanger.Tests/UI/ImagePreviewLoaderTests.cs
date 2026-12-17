@@ -62,6 +62,37 @@ public sealed class ImagePreviewLoaderTests : IDisposable
         Assert.Null(await sut.LoadAsync(image, 50, TestContext.Current.CancellationToken));
     }
 
+    public static TheoryData<string, byte[]> BrokenImages => new()
+    {
+        { "empty.png", [] },
+        { "random.png", [.. Enumerable.Range(0, 256).Select(i => (byte)(i * 37))] },
+        { "header-only.png", [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52] },
+        { "header-only.jpg", [0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x00] },
+    };
+
+    [Theory]
+    [MemberData(nameof(BrokenImages))]
+    public async Task 壊れた画像は例外を出さずにプレビューを出さない(string name, byte[] content)
+    {
+        string image = Path.Combine(_temp.Path, name);
+        await File.WriteAllBytesAsync(image, content, TestContext.Current.CancellationToken);
+        ImagePreviewLoader sut = CreateSut(new ImageSourceLimits());
+
+        Assert.Null(await sut.LoadAsync(image, 50, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task 途中で切れた画像は例外を出さない()
+    {
+        string image = CreatePng("cut.png", 200, 100);
+        byte[] bytes = await File.ReadAllBytesAsync(image, TestContext.Current.CancellationToken);
+        await File.WriteAllBytesAsync(image, bytes[..(bytes.Length / 2)], TestContext.Current.CancellationToken);
+        ImagePreviewLoader sut = CreateSut(new ImageSourceLimits());
+
+        // 途中までの画像を表示することもあるため、例外を出さないことだけを確かめる
+        _ = await sut.LoadAsync(image, 50, TestContext.Current.CancellationToken);
+    }
+
     private static ImagePreviewLoader CreateSut(ImageSourceLimits limits) =>
         new(Options.Create(limits), NullLogger<ImagePreviewLoader>.Instance);
 
