@@ -96,6 +96,30 @@ public sealed class FileSystemImageProviderTests : IDisposable
         Assert.Equal([small], images);
     }
 
+    [Fact]
+    public async Task 画像が上限の数を超えるフォルダは上限の数で打ち切りフォルダごとに数える()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        string many = Path.Combine(_temp.Path, "many");
+        string few = Path.Combine(_temp.Path, "few");
+        Directory.CreateDirectory(many);
+        Directory.CreateDirectory(few);
+        for (int i = 0; i < 5; i++)
+        {
+            await File.WriteAllTextAsync(Path.Combine(many, $"{i}.jpg"), "x", ct);
+        }
+
+        await File.WriteAllTextAsync(Path.Combine(many, "note.txt"), "x", ct); // 画像でないファイルは数えない
+        await File.WriteAllTextAsync(Path.Combine(few, "a.jpg"), "x", ct);
+        await File.WriteAllTextAsync(Path.Combine(few, "b.jpg"), "x", ct);
+        FileSystemImageProvider sut = CreateSut(maxImagesPerFolder: 3);
+
+        IReadOnlyList<string> images = await sut.GetImagesAsync([many, few], false, ct);
+
+        Assert.Equal(3, images.Count(p => p.StartsWith(many, StringComparison.OrdinalIgnoreCase)));
+        Assert.Equal(2, images.Count(p => p.StartsWith(few, StringComparison.OrdinalIgnoreCase)));
+    }
+
     // ---- キャッシュ ----
 
     [Fact]
@@ -172,11 +196,19 @@ public sealed class FileSystemImageProviderTests : IDisposable
         return images;
     }
 
-    private FileSystemImageProvider CreateSut(ImageSourceLimits? limits = null, bool watchForChanges = true)
+    private FileSystemImageProvider CreateSut(
+        ImageSourceLimits? limits = null,
+        bool watchForChanges = true,
+        int maxImagesPerFolder = ImageProviderOptions.DefaultMaxImagesPerFolder)
     {
         var provider = new FileSystemImageProvider(
             Options.Create(limits ?? new ImageSourceLimits()),
-            Options.Create(new ImageProviderOptions { CacheDuration = CacheDuration, WatchForChanges = watchForChanges }),
+            Options.Create(new ImageProviderOptions
+            {
+                CacheDuration = CacheDuration,
+                WatchForChanges = watchForChanges,
+                MaxImagesPerFolder = maxImagesPerFolder,
+            }),
             _time,
             NullLogger<FileSystemImageProvider>.Instance);
         _created.Add(provider);

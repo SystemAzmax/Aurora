@@ -202,6 +202,12 @@ internal sealed partial class FileSystemImageProvider : IImageProvider, IDisposa
                 }
 
                 images.Add(file.FullName);
+                if (images.Count >= _options.MaxImagesPerFolder)
+                {
+                    // 打ち切った結果も使い回す（期限ごとに巨大なフォルダを列挙し直さないため）
+                    LogImageLimitReached(folder, _options.MaxImagesPerFolder);
+                    break;
+                }
             }
 
             return true;
@@ -252,6 +258,9 @@ internal sealed partial class FileSystemImageProvider : IImageProvider, IDisposa
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "壁紙フォルダが見つかりません: {Folder}")]
     private partial void LogFolderNotFound(string folder);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "壁紙フォルダの画像が {Limit} 件を超えたため、それまでに見つかった画像だけを候補にします: {Folder}")]
+    private partial void LogImageLimitReached(string folder, int limit);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "壁紙フォルダの検索に失敗しました: {Folder}")]
     private partial void LogFolderEnumerationFailed(Exception exception, string folder);

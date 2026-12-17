@@ -16,4 +16,13 @@ public sealed class ImageProviderOptions
     /// フォルダを監視し、ファイルの追加・削除・名前の変更があればすぐに列挙し直すか。テストでは無効にできる。
     /// </summary>
     public bool WatchForChanges { get; set; } = true;
+
+    /// <summary>
+    /// 1 つのフォルダ（サブフォルダを含む）から候補にする画像の最大数。ドライブのルートなどを登録しても、
+    /// 列挙結果でメモリを使いすぎないよう、超えたら列挙を打ち切る（それまでに見つかった画像を候補にする）。
+    /// </summary>
+    public int MaxImagesPerFolder { get; set; } = DefaultMaxImagesPerFolder;
+
+    /// <summary>既定の <see cref="MaxImagesPerFolder"/>（20 万件）。</summary>
+    public const int DefaultMaxImagesPerFolder = 200_000;
 }
