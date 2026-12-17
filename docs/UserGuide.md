@@ -137,6 +137,9 @@ Select "Show again" to use an image as a wallpaper again, or "Open location" to 
 | Start automatically with Windows | When on, the app starts when you sign in to Windows and begins changing wallpapers. Off by default |
 | Open log folder | Opens the folder that contains the app's activity logs. Logs are kept for 14 days |
 
+Logs record the locations of images and folders, which may include your Windows user name and folder names.
+If you share logs with someone to report a problem, check them for names you don't want others to see. Logs are only saved on this PC and are never sent anywhere.
+
 ### Export and Import Settings
 
 Export your settings to a file to import them on another PC or after reinstalling the app.
