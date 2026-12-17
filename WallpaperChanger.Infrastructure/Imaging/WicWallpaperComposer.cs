@@ -259,15 +259,19 @@ internal sealed partial class WicWallpaperComposer : IWallpaperComposer
         try
         {
             using var stream = new FileStream(imagePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            if (!_limits.IsAllowedFileSize(stream.Length))
+            long length = stream.Length;
+            if (!_limits.IsAllowedFileSize(length))
             {
                 throw new ImageTooLargeException(
                     InfrastructureLocalization.Format(Strings.ImageFileTooLarge, _limits.MaxFileBytes, imagePath));
             }
 
+            // 検査のあとでファイルが大きくなっても、検査した長さより先は読ませない
+            using var limited = new LengthLimitedStream(stream, length);
+
             // 1. ヘッダーだけ読んで元のサイズを得る（全体のデコードは縮小と同時に行う）
             BitmapFrame header = BitmapFrame.Create(
-                stream, BitmapCreateOptions.DelayCreation | BitmapCreateOptions.IgnoreColorProfile, BitmapCacheOption.None);
+                limited, BitmapCreateOptions.DelayCreation | BitmapCreateOptions.IgnoreColorProfile, BitmapCacheOption.None);
 
             // 展開すると巨大になる画像でメモリを使い果たさないよう、デコードする前に断る
             if (!_limits.IsAllowedPixelCount(header.PixelWidth, header.PixelHeight))
@@ -296,14 +300,14 @@ internal sealed partial class WicWallpaperComposer : IWallpaperComposer
             BitmapImage decoded;
             try
             {
-                stream.Position = 0;
+                limited.Position = 0;
                 decoded = new BitmapImage();
                 decoded.BeginInit();
                 decoded.CacheOption = BitmapCacheOption.OnLoad;
                 decoded.CreateOptions = BitmapCreateOptions.IgnoreColorProfile;
                 decoded.DecodePixelWidth = swapsDimensions ? height : width;
                 decoded.DecodePixelHeight = swapsDimensions ? width : height;
-                decoded.StreamSource = stream;
+                decoded.StreamSource = limited;
                 decoded.EndInit();
                 decoded.Freeze();
             }

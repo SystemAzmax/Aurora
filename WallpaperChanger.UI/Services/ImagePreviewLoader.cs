@@ -30,14 +30,18 @@ internal sealed partial class ImagePreviewLoader(IOptions<ImageSourceLimits> lim
             using var stream = new FileStream(imagePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
 
             // 展開すると巨大になる画像でメモリを使い果たさないよう、デコードする前にサイズを確かめる
-            if (!_limits.IsAllowedFileSize(stream.Length))
+            long length = stream.Length;
+            if (!_limits.IsAllowedFileSize(length))
             {
                 LogPreviewTooLarge(imagePath);
                 return null;
             }
 
+            // 検査のあとでファイルが大きくなっても、検査した長さより先は読ませない
+            using var limited = new LengthLimitedStream(stream, length);
+
             BitmapFrame header = BitmapFrame.Create(
-                stream, BitmapCreateOptions.DelayCreation | BitmapCreateOptions.IgnoreColorProfile, BitmapCacheOption.None);
+                limited, BitmapCreateOptions.DelayCreation | BitmapCreateOptions.IgnoreColorProfile, BitmapCacheOption.None);
             if (!_limits.IsAllowedPixelCount(header.PixelWidth, header.PixelHeight))
             {
                 LogPreviewTooLarge(imagePath);
@@ -47,7 +51,7 @@ internal sealed partial class ImagePreviewLoader(IOptions<ImageSourceLimits> lim
             // 撮影時の向き（EXIF）を反映する。90° 回転する画像は、表示したときの幅が保存されている高さになる
             int orientation = ExifOrientation.Read(header);
 
-            stream.Position = 0;
+            limited.Position = 0;
             var bitmap = new BitmapImage();
             bitmap.BeginInit();
             bitmap.CacheOption = BitmapCacheOption.OnLoad;
@@ -61,7 +65,7 @@ internal sealed partial class ImagePreviewLoader(IOptions<ImageSourceLimits> lim
                 bitmap.DecodePixelWidth = decodePixelWidth;
             }
 
-            bitmap.StreamSource = stream;
+            bitmap.StreamSource = limited;
             bitmap.EndInit();
             bitmap.Freeze();
             return ExifOrientation.Apply(bitmap, orientation);
