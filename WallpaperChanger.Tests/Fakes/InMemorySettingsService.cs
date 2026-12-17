@@ -21,17 +21,27 @@ internal sealed class InMemorySettingsService(AppSettings? initial = null) : ISe
 
     public Task LoadAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
 
-    public Task UpdateAsync(Func<AppSettings, AppSettings> update, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// 設定すると、<see cref="UpdateAsync"/> は設定を変える前にこれが返す Task を待つ。Task が失敗すると、設定は変わらない
+    /// （保存が終わる順番や、途中の失敗を試すため）。
+    /// </summary>
+    public Func<Task>? BeforeUpdate { get; set; }
+
+    public async Task UpdateAsync(Func<AppSettings, AppSettings> update, CancellationToken cancellationToken = default)
     {
         if (UpdateException is { } exception)
         {
-            return Task.FromException(exception);
+            throw exception;
+        }
+
+        if (BeforeUpdate is { } beforeUpdate)
+        {
+            await beforeUpdate();
         }
 
         Current = update(Current);
         UpdateCount++;
         SettingsChanged?.Invoke(this, Current);
-        return Task.CompletedTask;
     }
 
     /// <summary><see cref="ExportAsync"/> で書き出したファイルと、そのときの設定。</summary>

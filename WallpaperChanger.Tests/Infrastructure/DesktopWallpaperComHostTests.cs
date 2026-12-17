@@ -188,7 +188,9 @@ public sealed class DesktopWallpaperComHostTests : IDisposable
         // 見捨てた呼び出しが終わり、設定し直す処理が、新しい設定のあとに積まれる
         _release.Set();
         await WaitUntilAsync(() => applied.Contains("A=hung"), ct);
-        await Task.Delay(100, ct);
+
+        // 新しい設定と、設定し直す処理の 2 つが積まれるまで待つ（時間で待つと、遅い環境で順番が保証されない）
+        await WaitUntilAsync(() => sut.QueuedCount >= 2, ct);
         busy.Set();
         await Task.WhenAll(blocker, newer).WaitAsync(TimeSpan.FromSeconds(10), ct);
 

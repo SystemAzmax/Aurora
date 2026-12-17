@@ -93,6 +93,9 @@ internal sealed class TrayIconService(TrayIconViewModel viewModel) : ITrayIconSe
         // 表示するたびに新しく作る（リソースは x:Shared="False"）
         var popup = (FrameworkElement)Application.Current.FindResource(ProgressPopupResourceKey);
         popup.DataContext = _viewModel;
+
+        // ポップアップがアイコンの Language を受け継ぐかは Hardcodet の作りによるため、直接設定する
+        popup.Language = Localizer.CurrentXmlLanguage;
         icon.ShowCustomBalloon(popup, PopupAnimation.Fade, timeout: null);
     }
 }

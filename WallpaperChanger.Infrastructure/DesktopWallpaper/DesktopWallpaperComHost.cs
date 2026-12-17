@@ -232,10 +232,26 @@ internal sealed partial class DesktopWallpaperComHost : IDisposable
                 }
             }).ConfigureAwait(false);
         }
+        catch (ObjectDisposedException)
+        {
+            // 破棄を確かめたあと、ここまでの間に破棄された。終了の途中なので、警告は出さない
+        }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            // 破棄した、ここでもタイムアウトしたなど。次の切り替えで直るため、記録だけする
+            // ここでもタイムアウトしたなど。次の切り替えで直るため、記録だけする
             LogReapplyFailed(ex);
+        }
+    }
+
+    /// <summary>今のスレッドで実行を待っている呼び出しの数（テストで、呼び出しが積まれたことを待つために使う）。</summary>
+    internal int QueuedCount
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _worker.QueuedCount;
+            }
         }
     }
 
@@ -348,6 +364,8 @@ internal sealed partial class DesktopWallpaperComHost : IDisposable
         public bool IsAbandoned => _abandoned;
 
         public void Add(WorkItem item) => _queue.Add(item);
+
+        public int QueuedCount => _queue.Count;
 
         public void CompleteAdding() => _queue.CompleteAdding();
 
