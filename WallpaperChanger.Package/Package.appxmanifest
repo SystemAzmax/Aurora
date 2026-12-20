@@ -15,7 +15,7 @@
   <Identity
     Name="F0C48714.AuroraWallpaperChanger"
     Publisher="CN=984901FF-A7B3-415C-B173-06EC90101C99"
-    Version="1.0.0.0" />
+    Version="1.1.0.0" />
 
   <Properties>
     <!-- 表示名と説明は Strings\ja-JP と Strings\en-US の Resources.resw（日本語と英語） -->
