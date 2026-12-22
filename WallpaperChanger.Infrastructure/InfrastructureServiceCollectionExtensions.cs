@@ -47,6 +47,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<DesktopWallpaperComHost>();
         services.AddSingleton<ISettingsService, JsonSettingsService>();
         services.AddSingleton<IImageProvider, FileSystemImageProvider>(); // 列挙結果のキャッシュとフォルダの監視を保持する
+        services.AddSingleton<IImageDimensionsReader, WicImageDimensionsReader>(); // 調べた画像の大きさを覚えておく
 
         services.AddTransient<IDisplayDeviceInfoProvider, DisplayConfigDeviceInfoProvider>();
         services.AddTransient<IMonitorService, DesktopWallpaperMonitorService>();

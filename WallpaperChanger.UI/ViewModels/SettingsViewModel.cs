@@ -161,6 +161,14 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(IsSequentialSelection))]
     public partial ImageSelectionMode SelectionMode { get; set; }
 
+    /// <summary>モニター（分割表示ではマス）の向きに合う画像だけを選ぶか。スパンでは使わない。</summary>
+    [ObservableProperty]
+    public partial bool MatchOrientation { get; set; }
+
+    /// <summary>小さすぎる画像を選ばないか。スパンでは使わない。</summary>
+    [ObservableProperty]
+    public partial bool SkipSmallImages { get; set; }
+
     public bool IsRandomSelection
     {
         get => SelectionMode == ImageSelectionMode.Random;
@@ -192,6 +200,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(IsGridLayout))]
     [NotifyPropertyChangedFor(nameof(IsGrid4x4Layout))]
     [NotifyPropertyChangedFor(nameof(IsSpanLayout))]
+    [NotifyPropertyChangedFor(nameof(ShowsImageConditions))]
     [NotifyPropertyChangedFor(nameof(IsSplitLayout))]
     [NotifyPropertyChangedFor(nameof(FolderCaption))]
     [NotifyPropertyChangedFor(nameof(EditingFolders))]
@@ -279,6 +288,9 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
             }
         }
     }
+
+    /// <summary>向き・大きさの条件を表示するか（スパンでは使わないため表示しない）。</summary>
+    public bool ShowsImageConditions => !IsSpanLayout;
 
     /// <summary>複数モニターにまたがる 1 枚表示（スパン）か。</summary>
     public bool IsSpanLayout
@@ -929,6 +941,24 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         }
     }
 
+    partial void OnMatchOrientationChanged(bool value)
+    {
+        if (!_isLoading && SelectedMonitor is { } monitor)
+        {
+            _ = ExecuteSafelyAsync(
+                Strings.OperationSaveMatchOrientation, () => UpdateMonitorSettingsAsync(monitor, m => m with { MatchOrientation = value }));
+        }
+    }
+
+    partial void OnSkipSmallImagesChanged(bool value)
+    {
+        if (!_isLoading && SelectedMonitor is { } monitor)
+        {
+            _ = ExecuteSafelyAsync(
+                Strings.OperationSaveSkipSmallImages, () => UpdateMonitorSettingsAsync(monitor, m => m with { SkipSmallImages = value }));
+        }
+    }
+
     partial void OnLayoutChanged(WallpaperLayout oldValue, WallpaperLayout newValue)
     {
         // 表示する一覧（モニター／マス／スパン）が切り替わるため、前の一覧での選択は解除する
@@ -1369,6 +1399,8 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
             bool isSpan = settings.Layout == WallpaperLayout.Span;
             IncludeSubfolders = isSpan ? span.IncludeSubfolders : settings.IncludeSubfolders;
             SelectionMode = isSpan ? span.SelectionMode : settings.SelectionMode;
+            MatchOrientation = settings.MatchOrientation;
+            SkipSmallImages = settings.SkipSmallImages;
             Layout = settings.Layout;
             SelectedSingleImageFit = SingleImageFitOption.From(settings.SingleImageFit);
             TileStyle style = settings.TileStyle;

@@ -120,6 +120,17 @@ The two waiting options are on by default. Manual changes, such as "Next wallpap
 | Random | Picks images from the folders at random |
 | In order | Shows images one by one in file path order |
 
+You can narrow down the images with the following two options (for each monitor; both are off by default).
+If no image meets the options, images are chosen without them. They aren't used with Span.
+
+| Option | Description |
+| --- | --- |
+| Only choose images that match the monitor orientation | Chooses landscape images for landscape monitors and portrait images for portrait monitors. With tiles, matches the shape of each tile. Square images match both |
+| Don't choose images that are too small | Skips images that would need to be enlarged more than 2x to fit the screen (or the tile), because they look blurry when enlarged |
+
+With these options, the app checks image sizes each time it chooses, so changing wallpapers may take a little longer when the folders are on a network.
+Images that can't be read (damaged files, or formats whose extension isn't installed) are also skipped.
+
 ### Copy Settings from Another Monitor
 
 Copies the wallpaper folders, layout, fit, selection, and other settings of a previous monitor (including monitors that aren't connected now)

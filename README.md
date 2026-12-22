@@ -9,7 +9,7 @@ A multi-monitor wallpaper changer for Windows 10 / 11. It runs in the notificati
 - Choose wallpaper folders for each monitor (subfolders can be included). Supported images: JPG / JPEG / PNG / BMP / WEBP / HEIC / HEIF / AVIF
 - Layouts: Single image, 2 × 2 tiles, 4 × 4 tiles, and Span (one image across multiple monitors)
 - Fit for a single image: Fill, Fit, Stretch, or Center (can be chosen for each monitor)
-- Selection: Random or In order
+- Selection: Random or In order, optionally only images that match the monitor orientation and aren't too small
 - Change interval: 1 minute to 24 hours
 - Tray menu commands: Next wallpaper, Previous wallpaper, Refresh all wallpapers, Pause, Don't show this image, and Open image location
 - Hide the wallpaper for a while so that the desktop shows only the Windows background color (automatic changes also stop; use the tray menu or Ctrl+Alt+H)

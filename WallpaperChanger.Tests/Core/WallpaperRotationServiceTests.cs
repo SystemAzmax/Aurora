@@ -21,6 +21,7 @@ public sealed class WallpaperRotationServiceTests : IDisposable
     private readonly IImageProvider _images = Substitute.For<IImageProvider>();
     private readonly IWallpaperComposer _composer = Substitute.For<IWallpaperComposer>();
     private readonly InMemoryWallpaperHistoryStore _historyStore = new();
+    private readonly FakeImageDimensionsReader _dimensions = new();
     private readonly InMemorySettingsService _settings;
     private readonly WallpaperRotationService _sut;
 
@@ -241,6 +242,161 @@ public sealed class WallpaperRotationServiceTests : IDisposable
 
         Assert.IsType<InvalidOperationException>(Assert.Single(ex.InnerExceptions));
         await _wallpaper.Received(1).SetWallpaperAsync("MON2", Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task 順送りで表示できない画像があっても次の切り替えではその次の画像に進む()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        _wallpaper.GetWallpaperAsync("MON1", Arg.Any<CancellationToken>()).Returns(Images[0]);
+        _wallpaper.SetWallpaperAsync("MON1", Images[1], Arg.Any<CancellationToken>())
+            .ThrowsAsync(new InvalidOperationException("読めない画像"));
+
+        await Assert.ThrowsAsync<AggregateException>(() => _sut.NextAsync("MON1", ct));
+        await _sut.NextAsync("MON1", ct);
+
+        await _wallpaper.Received(1).SetWallpaperAsync("MON1", Images[1], Arg.Any<CancellationToken>());
+        await _wallpaper.Received(1).SetWallpaperAsync("MON1", Images[2], Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task 表示できなかった画像を飛ばしたあとは表示できた画像の次から選ぶ()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        _wallpaper.GetWallpaperAsync("MON1", Arg.Any<CancellationToken>()).Returns(Images[0]);
+        _wallpaper.SetWallpaperAsync("MON1", Images[1], Arg.Any<CancellationToken>())
+            .Returns(_ => throw new InvalidOperationException("読めない画像"), _ => Task.CompletedTask);
+        await Assert.ThrowsAsync<AggregateException>(() => _sut.NextAsync("MON1", ct)); // Images[1] は表示できない
+        await _sut.NextAsync("MON1", ct); // Images[2]
+        _wallpaper.ClearReceivedCalls();
+
+        await _sut.NextAsync("MON1", ct);
+
+        // 表示できた Images[2] の次（先頭に戻って Images[0]）を選ぶ。表示できなかった Images[1] を基準にし続けない
+        await _wallpaper.Received(1).SetWallpaperAsync("MON1", Images[0], Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task スパンで表示できない画像があっても次の切り替えではその次の画像に進む()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        await UseSpanAsync(["MON1", "MON2"]);
+        _composer.ComposeSpanAsync(Arg.Is<SpanCompositionRequest>(r => r.ImagePath == Images[0]), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new InvalidOperationException("読めない画像"));
+
+        await Assert.ThrowsAsync<AggregateException>(() => _sut.NextAsync(cancellationToken: ct));
+        await _sut.NextAsync(cancellationToken: ct);
+
+        Assert.Equal([Images[0], Images[1]], SpanRequests().Select(r => r.ImagePath));
+    }
+
+    // ---- 向き・大きさの条件 ----
+
+    [Fact]
+    public async Task 条件を使わないときは画像の大きさを調べない()
+    {
+        await _sut.NextAsync("MON1", TestContext.Current.CancellationToken);
+
+        Assert.Empty(_dimensions.ReadPaths);
+    }
+
+    [Fact]
+    public async Task 向きの条件では横長のモニターに縦長の画像を選ばない()
+    {
+        await UseConditionsAsync("MON1", matchOrientation: true);
+        _wallpaper.GetWallpaperAsync("MON1", Arg.Any<CancellationToken>()).Returns(Images[0]);
+        _dimensions.Set(Images[1], 1080, 1920);
+
+        await _sut.NextAsync("MON1", TestContext.Current.CancellationToken);
+
+        await _wallpaper.Received(1).SetWallpaperAsync("MON1", Images[2], Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task 向きの条件では縦置きのモニターに縦長の画像を選ぶ()
+    {
+        var portrait = new MonitorInfo("MON1", 0, "Monitor 1", new MonitorBounds(0, 0, 1080, 1920), 1080, 1920);
+        _monitors.GetMonitorsAsync(Arg.Any<CancellationToken>()).Returns([portrait]);
+        await UseConditionsAsync("MON1", matchOrientation: true);
+        _wallpaper.GetWallpaperAsync("MON1", Arg.Any<CancellationToken>()).Returns(Images[0]);
+        _dimensions.Set(Images[2], 3000, 4000);
+
+        await _sut.NextAsync("MON1", TestContext.Current.CancellationToken);
+
+        await _wallpaper.Received(1).SetWallpaperAsync("MON1", Images[2], Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task 条件に合う画像が無いときは条件を使わずに選ぶ()
+    {
+        await UseConditionsAsync("MON1", matchOrientation: true);
+        _wallpaper.GetWallpaperAsync("MON1", Arg.Any<CancellationToken>()).Returns(Images[0]);
+        foreach (string image in Images)
+        {
+            _dimensions.Set(image, 1080, 1920);
+        }
+
+        await _sut.NextAsync("MON1", TestContext.Current.CancellationToken);
+
+        await _wallpaper.Received(1).SetWallpaperAsync("MON1", Images[1], Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task 条件を使うときは読めない画像を選ばない()
+    {
+        await UseConditionsAsync("MON1", matchOrientation: true);
+        _wallpaper.GetWallpaperAsync("MON1", Arg.Any<CancellationToken>()).Returns(Images[0]);
+        _dimensions.SetUnreadable(Images[1]);
+
+        await _sut.NextAsync("MON1", TestContext.Current.CancellationToken);
+
+        await _wallpaper.Received(1).SetWallpaperAsync("MON1", Images[2], Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(800, 450, false)]  // 2.4 倍に拡大する
+    [InlineData(1000, 600, true)]  // 1.92 倍
+    public async Task 大きさの条件では画面を埋めるのに2倍より大きく拡大する画像を選ばない(int width, int height, bool accepted)
+    {
+        await UseConditionsAsync("MON1", skipSmallImages: true);
+        _wallpaper.GetWallpaperAsync("MON1", Arg.Any<CancellationToken>()).Returns(Images[0]);
+        _dimensions.Set(Images[1], width, height);
+
+        await _sut.NextAsync("MON1", TestContext.Current.CancellationToken);
+
+        await _wallpaper.Received(1).SetWallpaperAsync("MON1", accepted ? Images[1] : Images[2], Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task 分割表示ではマスの大きさと比べる()
+    {
+        string[] images = [@"C:\w\a.jpg", @"C:\w\b.jpg", @"C:\w\c.jpg", @"C:\w\d.jpg", @"C:\w\e.jpg"];
+        _images.GetImagesAsync(Arg.Any<IEnumerable<string>>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(images);
+        await UseGridLayoutAsync("MON1");
+        await UseConditionsAsync("MON1", skipSmallImages: true);
+        _dimensions.Set(images[0], 300, 200); // マス（960 × 540）を埋めるのに 3.2 倍
+        foreach (string image in images[1..])
+        {
+            _dimensions.Set(image, 700, 400); // 1 枚表示なら小さすぎるが、マスには 1.4 倍で収まる
+        }
+
+        string[] expected = images[1..];
+
+        await _sut.NextAsync("MON1", TestContext.Current.CancellationToken);
+
+        await _composer.Received(1).ComposeAsync(
+            Arg.Is<WallpaperCompositionRequest>(r => r.ImagePaths.SequenceEqual(expected)), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task スパンでは条件を使わない()
+    {
+        await UseSpanAsync(["MON1", "MON2"]);
+        await UseConditionsAsync("MON1", matchOrientation: true, skipSmallImages: true);
+
+        await _sut.NextAsync(cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.Empty(_dimensions.ReadPaths);
     }
 
     [Fact]
@@ -1126,6 +1282,7 @@ public sealed class WallpaperRotationServiceTests : IDisposable
         _settings,
         _historyStore,
         [new SequentialImageSelector(), new RandomImageSelector()],
+        _dimensions,
         NullLogger<WallpaperRotationService>.Instance);
 
     private void SetupFolder(string folder, string[] images) =>
@@ -1141,6 +1298,13 @@ public sealed class WallpaperRotationServiceTests : IDisposable
 
     private Task UseSingleImageFitAsync(string monitorId, ImageFit? fit) =>
         _settings.UpdateAsync(s => s.WithMonitor(s.GetMonitor(monitorId) with { SingleImageFit = fit }));
+
+    private Task UseConditionsAsync(string monitorId, bool matchOrientation = false, bool skipSmallImages = false) =>
+        _settings.UpdateAsync(s => s.WithMonitor(s.GetMonitor(monitorId) with
+        {
+            MatchOrientation = matchOrientation,
+            SkipSmallImages = skipSmallImages,
+        }));
 
     private Task UseGridLayoutAsync(string monitorId) =>
         _settings.UpdateAsync(s => s.WithMonitor(s.GetMonitor(monitorId) with { Layout = WallpaperLayout.Grid2x2 }));

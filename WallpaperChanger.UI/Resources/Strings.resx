@@ -913,4 +913,25 @@
   <data name="ScheduleWallpaperHidden" xml:space="preserve">
     <value>壁紙を隠しているため、自動切り替えを止めています（トレイのメニューの「壁紙を表示する」で戻せます。ここで切り替えた壁紙は、戻したときに表示します）</value>
   </data>
+  <data name="SelectionMatchOrientation" xml:space="preserve">
+    <value>モニターの向きに合う画像だけを選ぶ</value>
+  </data>
+  <data name="SelectionMatchOrientationDescription" xml:space="preserve">
+    <value>横長のモニターには横長の画像、縦置きのモニターには縦長の画像を選びます。分割表示では、マスの形に合わせます</value>
+  </data>
+  <data name="SelectionSkipSmallImages" xml:space="preserve">
+    <value>小さすぎる画像を選ばない</value>
+  </data>
+  <data name="SelectionSkipSmallImagesDescription" xml:space="preserve">
+    <value>画面（分割表示ではマス）に収めるのに 2 倍より大きく拡大する必要がある画像を選びません</value>
+  </data>
+  <data name="SelectionConditionsNote" xml:space="preserve">
+    <value>条件に合う画像が見つからないときは、条件を使わずに選びます。</value>
+  </data>
+  <data name="OperationSaveMatchOrientation" xml:space="preserve">
+    <value>向きの条件の保存</value>
+  </data>
+  <data name="OperationSaveSkipSmallImages" xml:space="preserve">
+    <value>大きさの条件の保存</value>
+  </data>
 </root>

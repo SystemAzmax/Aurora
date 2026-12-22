@@ -27,6 +27,7 @@ public sealed partial class WallpaperRotationService : IWallpaperRotationService
     private readonly ISettingsService _settingsService;
     private readonly IWallpaperHistoryStore _historyStore;
     private readonly Dictionary<ImageSelectionMode, IImageSelector> _selectors;
+    private readonly IImageDimensionsReader _dimensionsReader;
     private readonly ILogger<WallpaperRotationService> _logger;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly Dictionary<string, WallpaperHistory> _histories = new(StringComparer.OrdinalIgnoreCase);
@@ -43,6 +44,16 @@ public sealed partial class WallpaperRotationService : IWallpaperRotationService
     /// </summary>
     private readonly Dictionary<string, string> _deferredWallpapers = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// 新しく選んだのに表示できなかった組（読めない画像を含むなど）。モニターの ID（スパンは <see cref="SpanHistoryKey"/>）ごと。
+    /// 表示できなかった組は履歴に残らないため、これが無いと、順送りでは毎回同じ組を選び、先に進めなくなる。
+    /// 次に選ぶときの基準にし、そのモニターで壁紙を表示できたら消す。_gate の内側でのみ読み書きする。
+    /// </summary>
+    /// <summary>向き・大きさの条件で候補を絞るときに、大きさを調べる画像の数の上限（1 回の切り替えで、フォルダの組ごと）。</summary>
+    private const int MaxImagesToInspect = 48;
+
+    private readonly Dictionary<string, WallpaperSelection> _failedSelections = new(StringComparer.OrdinalIgnoreCase);
+
     // 以下は _gate の内側でのみ読み書きする
     private bool _historiesLoaded;
     private int _savedHistoryVersion;
@@ -55,6 +66,7 @@ public sealed partial class WallpaperRotationService : IWallpaperRotationService
         ISettingsService settingsService,
         IWallpaperHistoryStore historyStore,
         IEnumerable<IImageSelector> selectors,
+        IImageDimensionsReader dimensionsReader,
         ILogger<WallpaperRotationService> logger)
     {
         ArgumentNullException.ThrowIfNull(selectors);
@@ -65,6 +77,7 @@ public sealed partial class WallpaperRotationService : IWallpaperRotationService
         _composer = composer ?? throw new ArgumentNullException(nameof(composer));
         _settingsService = settingsService ?? throw new ArgumentNullException(nameof(settingsService));
         _historyStore = historyStore ?? throw new ArgumentNullException(nameof(historyStore));
+        _dimensionsReader = dimensionsReader ?? throw new ArgumentNullException(nameof(dimensionsReader));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _selectors = selectors.ToDictionary(s => s.Mode);
     }
@@ -348,8 +361,9 @@ public sealed partial class WallpaperRotationService : IWallpaperRotationService
             }
         }
 
-        IReadOnlyList<string?> current = history.Current?.Images ?? [];
-        IReadOnlyList<string?>? next = await SelectAvailableImagesAsync(monitor.DisplayName, settings, current, _ => true, cancellationToken)
+        IReadOnlyList<string?> current = GetSelectionBase(monitor.Id, history);
+        IReadOnlyList<string?>? next = await SelectAvailableImagesAsync(
+                monitor.DisplayName, settings, current, _ => true, CreateConditions(monitor, settings), cancellationToken)
             .ConfigureAwait(false);
 
         if (next is null)
@@ -359,9 +373,32 @@ public sealed partial class WallpaperRotationService : IWallpaperRotationService
         }
 
         var selection = new WallpaperSelection(settings.Layout, next);
-        await ApplyAsync(monitor, selection, cancellationToken).ConfigureAwait(false);
+        await ApplyNewSelectionAsync(monitor.Id, selection, () => ApplyAsync(monitor, selection, cancellationToken)).ConfigureAwait(false);
         history.Push(selection);
         return WallpaperChangeStatus.Changed;
+    }
+
+    /// <summary>
+    /// 次の組を選ぶ基準にする組の画像。直前に表示できなかった組があればそれ、無ければ表示中の組。
+    /// </summary>
+    private IReadOnlyList<string?> GetSelectionBase(string key, WallpaperHistory history) =>
+        _failedSelections.TryGetValue(key, out WallpaperSelection? failed) ? failed.Images : history.Current?.Images ?? [];
+
+    /// <summary>
+    /// 新しく選んだ組を表示する。表示できなければ、次に選ぶときの基準にするため覚えておき、例外はそのまま送出する。
+    /// </summary>
+    private async Task ApplyNewSelectionAsync(string key, WallpaperSelection selection, Func<Task> apply)
+    {
+        try
+        {
+            await apply().ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _failedSelections[key] = selection;
+            LogSelectionSkipped(selection.Images);
+            throw;
+        }
     }
 
     /// <summary>表示中の組のうち、表示しない画像に指定されたマスだけを選び直す。</summary>
@@ -389,7 +426,12 @@ public sealed partial class WallpaperRotationService : IWallpaperRotationService
 
         IReadOnlyList<string?> images = current.Images;
         IReadOnlyList<string?>? next = await SelectAvailableImagesAsync(
-                monitor.DisplayName, settings, images, i => i < images.Count && images[i] is { } image && appSettings.IsExcluded(image), cancellationToken)
+                monitor.DisplayName,
+                settings,
+                images,
+                i => i < images.Count && images[i] is { } image && appSettings.IsExcluded(image),
+                CreateConditions(monitor, settings),
+                cancellationToken)
             .ConfigureAwait(false);
 
         if (next is null)
@@ -414,16 +456,17 @@ public sealed partial class WallpaperRotationService : IWallpaperRotationService
         MonitorSettings settings,
         IReadOnlyList<string?> current,
         Func<int, bool> shouldSelect,
+        ImageConditions? conditions,
         CancellationToken cancellationToken)
     {
-        IReadOnlyList<string?>? next = await SelectImagesAsync(settings, current, shouldSelect, cancellationToken).ConfigureAwait(false);
+        IReadOnlyList<string?>? next = await SelectImagesAsync(settings, current, shouldSelect, conditions, cancellationToken).ConfigureAwait(false);
 
         // 選び直したマスの画像だけを確かめる（選び直さなかったマスは、ここでは差し替えないため）
         if (next is not null && !Enumerable.Range(0, next.Count).Where(shouldSelect).Select(i => next[i]).OfType<string>().All(_imageProvider.Exists))
         {
             LogStaleImageList(name);
             _imageProvider.Invalidate();
-            next = await SelectImagesAsync(settings, current, shouldSelect, cancellationToken).ConfigureAwait(false);
+            next = await SelectImagesAsync(settings, current, shouldSelect, conditions, cancellationToken).ConfigureAwait(false);
         }
 
         return next;
@@ -435,6 +478,7 @@ public sealed partial class WallpaperRotationService : IWallpaperRotationService
     /// </summary>
     /// <param name="current">今表示している組の画像。</param>
     /// <param name="shouldSelect">マス（の番号）を選び直すか。選び直さないマスは <paramref name="current"/> の画像のままにする。</param>
+    /// <param name="conditions">候補を絞る条件（向き・大きさ）。null なら絞らない。</param>
     /// <remarks>
     /// 分割表示では、どの区画にも専用フォルダが無ければ全マスを 1 枚表示のフォルダから選ぶ。
     /// 1 つでも専用フォルダがあれば、専用フォルダの無い区画のマスは黒にする。
@@ -444,6 +488,7 @@ public sealed partial class WallpaperRotationService : IWallpaperRotationService
         MonitorSettings settings,
         IReadOnlyList<string?> current,
         Func<int, bool> shouldSelect,
+        ImageConditions? conditions,
         CancellationToken cancellationToken)
     {
         IImageSelector selector = GetSelector(settings.SelectionMode);
@@ -486,7 +531,10 @@ public sealed partial class WallpaperRotationService : IWallpaperRotationService
             // 選び直さないマスの画像も今の表示として渡し、残るマスと同じ画像を選ばない（順送りでは続きから選ぶ）ようにする
             int[] tiles = [.. group.Where(shouldSelect)];
             string[] groupCurrent = [.. group.Where(i => i < current.Count).Select(i => current[i]).OfType<string>()];
-            IReadOnlyList<string> picked = selector.SelectNext(pools[group.Key], groupCurrent, tiles.Length);
+            IReadOnlyList<string> picked = conditions is null
+                ? selector.SelectNext(pools[group.Key], groupCurrent, tiles.Length)
+                : await SelectMatchingAsync(selector, pools[group.Key], groupCurrent, tiles.Length, conditions, cancellationToken)
+                    .ConfigureAwait(false);
             for (int j = 0; j < tiles.Length; j++)
             {
                 result[tiles[j]] = picked[j];
@@ -495,6 +543,86 @@ public sealed partial class WallpaperRotationService : IWallpaperRotationService
 
         // 1 枚も置けない組は表示できない（設定を変えて、選び直すマスのフォルダが無くなった場合など）
         return result.Any(r => r is not null) ? result : null;
+    }
+
+    /// <summary>
+    /// 向き・大きさの条件に合う画像を count 枚選ぶ。
+    /// フォルダの画像は数千枚になることがあるため、すべてを先に調べず、選び方の順（ランダムなら無作為な順、順送りなら続きから）で
+    /// 候補を出し、前から順に大きさを調べる。調べるのは <see cref="MaxImagesToInspect"/> 枚まで。
+    /// </summary>
+    /// <remarks>
+    /// 条件に合う画像が 1 枚も無ければ、条件を使わずに選ぶ（壁紙が変わらなくならないように）。
+    /// 分割表示で合う画像が足りなければ、合わなかった候補で補う。どちらも候補の順を保つため、順送りでは続きから進む。
+    /// </remarks>
+    private async Task<IReadOnlyList<string>> SelectMatchingAsync(
+        IImageSelector selector,
+        IReadOnlyList<string> pool,
+        IReadOnlyList<string> current,
+        int count,
+        ImageConditions conditions,
+        CancellationToken cancellationToken)
+    {
+        int candidateCount = Math.Max(count, Math.Min(pool.Count, Math.Max(MaxImagesToInspect, count * 3)));
+        string[] candidates = [.. selector.SelectNext(pool, current, candidateCount).Distinct(StringComparer.OrdinalIgnoreCase)];
+
+        var accepted = new List<int>(count);
+        for (int i = 0; i < candidates.Length && accepted.Count < count; i++)
+        {
+            if (await _dimensionsReader.ReadAsync(candidates[i], cancellationToken).ConfigureAwait(false) is { } dimensions
+                && conditions.Accepts(dimensions))
+            {
+                accepted.Add(i);
+            }
+        }
+
+        if (accepted.Count == 0)
+        {
+            LogNoMatchingImages(conditions.MatchOrientation, conditions.SkipSmallImages);
+            return selector.SelectNext(pool, current, count);
+        }
+
+        // 足りない分は、合わなかった候補のうち前のものから補う（候補の順のまま並べる）
+        var chosen = new SortedSet<int>(accepted);
+        for (int i = 0; i < candidates.Length && chosen.Count < count; i++)
+        {
+            chosen.Add(i);
+        }
+
+        List<string> picked = [.. chosen.Select(i => candidates[i])];
+
+        // 候補が count 枚に満たない（フォルダの画像が少ない）場合は、選んだ画像を繰り返す
+        for (int i = 0; picked.Count < count; i++)
+        {
+            picked.Add(picked[i]);
+        }
+
+        return picked;
+    }
+
+    /// <summary>
+    /// 向き・大きさの条件を使う場合の、条件の内容。1 枚表示はモニター、分割表示はマスの大きさと比べる。
+    /// どちらの条件も使わない場合と、スパンでは null。
+    /// </summary>
+    private static ImageConditions? CreateConditions(MonitorInfo monitor, MonitorSettings settings)
+    {
+        if (!settings.MatchOrientation && !settings.SkipSmallImages)
+        {
+            return null;
+        }
+
+        (int columns, int rows) = settings.Layout.GetGridSize();
+        return settings.Layout switch
+        {
+            WallpaperLayout.SingleImage => new ImageConditions(
+                monitor.Width, monitor.Height, settings.SingleImageFit ?? ImageFit.Fill, settings.MatchOrientation, settings.SkipSmallImages),
+            WallpaperLayout.Span => null,
+            _ => new ImageConditions(
+                Math.Max(1, monitor.Width / columns),
+                Math.Max(1, monitor.Height / rows),
+                settings.TileStyle.Fit,
+                settings.MatchOrientation,
+                settings.SkipSmallImages),
+        };
     }
 
     /// <summary>マスごとの画像の取得元。空のリストはそのマスに画像を置かないことを表す。</summary>
@@ -580,6 +708,7 @@ public sealed partial class WallpaperRotationService : IWallpaperRotationService
             _fittedSingleImageMonitors.Add(monitor.Id);
         }
 
+        _failedSelections.Remove(monitor.Id);
         LogWallpaperChanged(monitor.DisplayName, selection.Layout, selection.Images);
         WallpaperChanged?.Invoke(this, new WallpaperChangedEventArgs(monitor.Id, wallpaperPath, selection));
     }
@@ -636,7 +765,7 @@ public sealed partial class WallpaperRotationService : IWallpaperRotationService
             SelectionMode = span.SelectionMode,
         };
         IReadOnlyList<string?>? next = await SelectAvailableImagesAsync(
-                SpanName, source, history.Current?.Images ?? [], _ => true, cancellationToken)
+                SpanName, source, GetSelectionBase(SpanHistoryKey, history), _ => true, conditions: null, cancellationToken)
             .ConfigureAwait(false);
 
         if (next is null)
@@ -646,7 +775,8 @@ public sealed partial class WallpaperRotationService : IWallpaperRotationService
         }
 
         var selection = new WallpaperSelection(WallpaperLayout.Span, next);
-        await ApplySpanAsync(monitors, selection, cancellationToken).ConfigureAwait(false);
+        await ApplyNewSelectionAsync(SpanHistoryKey, selection, () => ApplySpanAsync(monitors, selection, cancellationToken))
+            .ConfigureAwait(false);
         history.Push(selection);
         return WallpaperChangeStatus.Changed;
     }
@@ -710,6 +840,7 @@ public sealed partial class WallpaperRotationService : IWallpaperRotationService
             WallpaperChanged?.Invoke(this, new WallpaperChangedEventArgs(monitor.Id, wallpaperPath, selection));
         }
 
+        _failedSelections.Remove(SpanHistoryKey);
         LogSpanChanged(monitors.Count, selection.Images);
     }
 
@@ -811,6 +942,12 @@ public sealed partial class WallpaperRotationService : IWallpaperRotationService
 
     [LoggerMessage(Level = LogLevel.Information, Message = "選んだ画像が見つからないため、壁紙フォルダを列挙し直して選び直します: {Monitor}")]
     private partial void LogStaleImageList(string monitor);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "向き・大きさの条件に合う画像が見つからないため、条件を使わずに選びます（向き: {MatchOrientation}、小さすぎる画像: {SkipSmallImages}）")]
+    private partial void LogNoMatchingImages(bool matchOrientation, bool skipSmallImages);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "選んだ画像を表示できなかったため、次はこの画像の次から選びます: {Images}")]
+    private partial void LogSelectionSkipped(IReadOnlyList<string?> images);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "これ以上前の壁紙はありません: {Monitor}")]
     private partial void LogNoPreviousWallpaper(string monitor);

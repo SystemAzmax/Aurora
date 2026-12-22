@@ -327,6 +327,40 @@ public sealed class SettingsViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task 向きと大きさの条件を選んだモニターに保存して切り替えると表示する()
+    {
+        await _sut.InitializeCommand.ExecuteAsync(null);
+
+        _sut.MatchOrientation = true;
+        _sut.SkipSmallImages = true;
+
+        MonitorSettings saved = _settings.Current.GetMonitor("MON-P");
+        Assert.True(saved.MatchOrientation);
+        Assert.True(saved.SkipSmallImages);
+        Assert.False(_settings.Current.GetMonitor("MON-L").MatchOrientation);
+        await _rotation.DidNotReceive().NextAsync(Arg.Any<string?>(), Arg.Any<CancellationToken>());
+
+        _sut.SelectedMonitor = _sut.Monitors[0];
+        Assert.False(_sut.MatchOrientation);
+        Assert.False(_sut.SkipSmallImages);
+
+        _sut.SelectedMonitor = _sut.Monitors[1];
+        Assert.True(_sut.MatchOrientation);
+        Assert.True(_sut.SkipSmallImages);
+    }
+
+    [Fact]
+    public async Task スパンでは向きと大きさの条件を表示しない()
+    {
+        await _sut.InitializeCommand.ExecuteAsync(null);
+        Assert.True(_sut.ShowsImageConditions);
+
+        _sut.IsSpanLayout = true;
+
+        Assert.False(_sut.ShowsImageConditions);
+    }
+
+    [Fact]
     public async Task フォルダ追加で保存し初回登録時は壁紙を即時変更する()
     {
         await _sut.InitializeCommand.ExecuteAsync(null);

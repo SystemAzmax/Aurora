@@ -425,6 +425,24 @@
                                 <TextBlock Text="{x:Static res:Strings.SelectionSequentialDescription}" Style="{StaticResource CaptionTextStyle}" />
                             </StackPanel>
                         </RadioButton>
+
+                        <!-- 向き・大きさの条件（モニターごと。スパンでは使わない） -->
+                        <StackPanel Margin="0,14,0,0"
+                                    Visibility="{Binding ShowsImageConditions, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <CheckBox Margin="0,0,0,6" IsChecked="{Binding MatchOrientation}">
+                                <StackPanel>
+                                    <TextBlock Text="{x:Static res:Strings.SelectionMatchOrientation}" />
+                                    <TextBlock Text="{x:Static res:Strings.SelectionMatchOrientationDescription}" Style="{StaticResource CaptionTextStyle}" />
+                                </StackPanel>
+                            </CheckBox>
+                            <CheckBox IsChecked="{Binding SkipSmallImages}">
+                                <StackPanel>
+                                    <TextBlock Text="{x:Static res:Strings.SelectionSkipSmallImages}" />
+                                    <TextBlock Text="{x:Static res:Strings.SelectionSkipSmallImagesDescription}" Style="{StaticResource CaptionTextStyle}" />
+                                </StackPanel>
+                            </CheckBox>
+                            <TextBlock Text="{x:Static res:Strings.SelectionConditionsNote}" Style="{StaticResource CaptionTextStyle}" Margin="0,6,0,0" />
+                        </StackPanel>
                     </StackPanel>
                 </Border>
 

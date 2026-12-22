@@ -22,6 +22,18 @@ public sealed record MonitorSettings
     /// <summary>次の壁紙の選び方。</summary>
     public ImageSelectionMode SelectionMode { get; init; } = ImageSelectionMode.Random;
 
+    /// <summary>
+    /// 表示する先（1 枚表示ではモニター、分割表示ではマス）と向き（横長・縦長）が合う画像だけを選ぶか。
+    /// 合う画像が無いときは、この条件を使わずに選ぶ。スパンでは使わない。
+    /// </summary>
+    public bool MatchOrientation { get; init; }
+
+    /// <summary>
+    /// 表示する先に収めるのに大きく拡大する必要がある、小さすぎる画像を選ばないか。
+    /// 合う画像が無いときは、この条件を使わずに選ぶ。スパンでは使わない。
+    /// </summary>
+    public bool SkipSmallImages { get; init; }
+
     /// <summary>1 枚表示か、分割表示（4 分割・16 分割）か、複数モニターにまたがる 1 枚表示（スパン）か。</summary>
     public WallpaperLayout Layout { get; init; } = WallpaperLayout.SingleImage;
 

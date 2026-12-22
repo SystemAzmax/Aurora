@@ -75,6 +75,7 @@ public sealed class GridSelectionIntegrationTests : IDisposable
             new InMemorySettingsService(settings),
             new InMemoryWallpaperHistoryStore(),
             [new RandomImageSelector(), new SequentialImageSelector()],
+            new FakeImageDimensionsReader(),
             NullLogger<WallpaperRotationService>.Instance);
     }
 }

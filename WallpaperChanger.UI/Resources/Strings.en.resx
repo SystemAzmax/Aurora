@@ -840,4 +840,25 @@
   <data name="ScheduleWallpaperHidden" xml:space="preserve">
     <value>Automatic changes are stopped while the wallpaper is hidden (select "Show wallpaper" in the tray menu to show it again; wallpapers you change here appear then)</value>
   </data>
+  <data name="SelectionMatchOrientation" xml:space="preserve">
+    <value>Only choose images that match the monitor orientation</value>
+  </data>
+  <data name="SelectionMatchOrientationDescription" xml:space="preserve">
+    <value>Chooses landscape images for landscape monitors and portrait images for portrait monitors. With tiles, matches the shape of each tile</value>
+  </data>
+  <data name="SelectionSkipSmallImages" xml:space="preserve">
+    <value>Don't choose images that are too small</value>
+  </data>
+  <data name="SelectionSkipSmallImagesDescription" xml:space="preserve">
+    <value>Skips images that would need to be enlarged more than 2x to fit the screen (or the tile)</value>
+  </data>
+  <data name="SelectionConditionsNote" xml:space="preserve">
+    <value>If no image meets these conditions, images are chosen without them.</value>
+  </data>
+  <data name="OperationSaveMatchOrientation" xml:space="preserve">
+    <value>save the orientation option</value>
+  </data>
+  <data name="OperationSaveSkipSmallImages" xml:space="preserve">
+    <value>save the image size option</value>
+  </data>
 </root>
