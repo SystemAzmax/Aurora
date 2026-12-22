@@ -228,6 +228,7 @@ internal sealed class ScreenshotMaker(App app, string outDir, bool light, bool e
                 .WithMonitor(MonitorSettings.CreateDefault(Primary.Id).AddFolder(AuroraFolder).AddFolder(ForestFolder) with
                 {
                     SelectionMode = ImageSelectionMode.Sequential,
+                    MatchOrientation = true,
                 });
             var window = await OpenSettingsAsync(settings, new() { [Primary.Id] = current, [Second.Id] = lake[1] },
                 vm => vm.SelectedCopySource = vm.CopySources.FirstOrDefault(), scrollToTitle: Strings.ScheduleTitle);
@@ -282,6 +283,10 @@ internal sealed class ScreenshotMaker(App app, string outDir, bool light, bool e
         var logDirectory = Substitute.For<ILogDirectoryProvider>();
         logDirectory.LogDirectory.Returns(@"C:\Logs");
 
+        // ストア版と同じく、ロック画面の設定を表示する
+        var lockScreen = Substitute.For<ILockScreenService>();
+        lockScreen.IsSupported.Returns(true);
+
         var viewModel = new SettingsViewModel(
             monitors,
             new MemorySettingsService(settings),
@@ -299,6 +304,7 @@ internal sealed class ScreenshotMaker(App app, string outDir, bool light, bool e
             Substitute.For<ISettingsFileDialogService>(),
             Substitute.For<IMonitorSettingsInheritor>(),
             Substitute.For<IAppearanceService>(),
+            lockScreen,
             new ImmediateDispatcher(),
             NullLogger<SettingsViewModel>.Instance);
 
