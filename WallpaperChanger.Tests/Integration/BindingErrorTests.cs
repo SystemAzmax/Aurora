@@ -52,7 +52,7 @@ public sealed class BindingErrorTests
             Substitute.For<IHostApplicationLifetime>(), Substitute.For<IGlobalHotkeyService>(), new InlineUiDispatcher(), TimeProvider.System,
             NullLogger<TrayIconViewModel>.Instance);
 
-        using (var tray = new TrayIconService(viewModel))
+        using (var tray = new TrayIconService(viewModel, Substitute.For<IToastNotificationService>()))
         {
             tray.Show();
             await WpfTestApplication.FlushAsync();

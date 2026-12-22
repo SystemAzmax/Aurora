@@ -11,14 +11,17 @@ namespace WallpaperChanger.UI.Services;
 
 /// <summary>
 /// Resources/TrayIcon.xaml に定義した TaskbarIcon を表示し、TrayIconViewModel と結び付ける。
+/// 通知は、ストア版ではトースト、exe 版（トーストを使えないとき）ではバルーンで表示する。
 /// </summary>
-internal sealed class TrayIconService(TrayIconViewModel viewModel) : ITrayIconService
+internal sealed class TrayIconService(TrayIconViewModel viewModel, IToastNotificationService toastNotificationService) : ITrayIconService
 {
     private const string TrayIconResourceKey = "TrayIcon";
     private const string ContextMenuResourceKey = "TrayContextMenu";
     private const string ProgressPopupResourceKey = "TrayProgressPopup";
 
     private readonly TrayIconViewModel _viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
+    private readonly IToastNotificationService _toastNotificationService =
+        toastNotificationService ?? throw new ArgumentNullException(nameof(toastNotificationService));
     private TaskbarIcon? _taskbarIcon;
     private bool _disposed;
 
@@ -49,8 +52,7 @@ internal sealed class TrayIconService(TrayIconViewModel viewModel) : ITrayIconSe
         _taskbarIcon = icon;
     }
 
-    public void ShowNotification(string title, string message) =>
-        _taskbarIcon?.ShowBalloonTip(title, message, BalloonIcon.Info);
+    public void ShowNotification(string title, string message) => Notify(title, message, BalloonIcon.Info);
 
     public void Dispose()
     {
@@ -75,7 +77,18 @@ internal sealed class TrayIconService(TrayIconViewModel viewModel) : ITrayIconSe
     private void OnContextMenuOpened(object sender, RoutedEventArgs e) => _viewModel.RefreshShownImagesCommand.Execute(null);
 
     private void OnNotificationRequested(object? sender, TrayNotificationEventArgs e) =>
-        _taskbarIcon?.ShowBalloonTip(e.Title, e.Message, e.IsError ? BalloonIcon.Error : BalloonIcon.Info);
+        Notify(e.Title, e.Message, e.IsError ? BalloonIcon.Error : BalloonIcon.Info);
+
+    /// <summary>トーストを使えなければ、バルーン通知にする（トーストには、エラーかどうかのアイコンの違いは無い）。</summary>
+    private void Notify(string title, string message, BalloonIcon balloonIcon)
+    {
+        if (_disposed || _toastNotificationService.TryShow(title, message))
+        {
+            return;
+        }
+
+        _taskbarIcon?.ShowBalloonTip(title, message, balloonIcon);
+    }
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {

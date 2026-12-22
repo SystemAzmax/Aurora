@@ -71,7 +71,7 @@ public sealed partial class TrayIconViewModel : ObservableObject, IDisposable
         _rotationService.ProgressChanged += OnProgressChanged;
     }
 
-    /// <summary>バルーン通知の表示要求。</summary>
+    /// <summary>通知の表示要求。</summary>
     public event EventHandler<TrayNotificationEventArgs>? NotificationRequested;
 
     [ObservableProperty]
@@ -300,7 +300,7 @@ public sealed partial class TrayIconViewModel : ObservableObject, IDisposable
         }
         else
         {
-            // 理由はバルーン通知で伝える
+            // 理由は通知で伝える
             IsProgressPopupOpen = false;
         }
     }
@@ -358,7 +358,7 @@ public sealed partial class TrayIconViewModel : ObservableObject, IDisposable
         }
         catch (Exception ex)
         {
-            // メニュー操作の失敗でアプリを終了させず、ログとバルーン通知でユーザーに伝える
+            // メニュー操作の失敗でアプリを終了させず、ログと通知でユーザーに伝える
             LogOperationFailed(ex, operation);
             NotificationRequested?.Invoke(
                 this,

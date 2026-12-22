@@ -23,6 +23,7 @@ public static class UiServiceCollectionExtensions
         services.AddSingleton<IUiDispatcher>(new WpfUiDispatcher(dispatcher));
         services.AddSingleton(activationRequestListener);
         services.AddSingleton<ITrayIconService, TrayIconService>();
+        services.AddSingleton<IToastNotificationService, ToastNotificationService>();
         services.AddSingleton<ISettingsWindowService, SettingsWindowService>();
         services.AddSingleton<IAppearanceService, AppearanceService>();
         services.AddSingleton<IGlobalHotkeyService, GlobalHotkeyService>();
