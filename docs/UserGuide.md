@@ -43,7 +43,7 @@ To keep it visible, drag the icon from "^" to the taskbar near the clock.
 3. Choose a layout: Single image, 2 × 2 tiles, 4 × 4 tiles, or Span.
 4. Set up the other monitors in the same way.
 
-Supported images are JPG / JPEG / PNG / BMP / WEBP.
+Supported images are JPG / JPEG / PNG / BMP / WEBP / HEIC / HEIF / AVIF.
 Settings are saved and applied to your wallpapers as soon as you change them. There is no Save button.
 The bar at the bottom of the Settings window shows the result of what you did.
 
@@ -77,7 +77,7 @@ Use "Fit" to choose how the image fits each monitor.
 
 | Fit | Description |
 | --- | --- |
-| Use the Windows setting | Sets the image as is and shows it with the fit chosen in Windows "Personalization > Background" (this Windows setting applies to all monitors) |
+| Use the Windows setting | Sets the image as is and shows it with the fit chosen in Windows "Personalization > Background" (this Windows setting applies to all monitors). HEIC and AVIF images are converted to match this fit |
 | Fill | Scales the image to cover the whole screen and crops the overflow around the center |
 | Fit | Scales the image so that all of it fits on the screen, with black margins. Portrait photos are shown without being cut off |
 | Stretch | Stretches the image to fill the screen, changing its aspect ratio |
@@ -207,12 +207,19 @@ Check the following:
 - Check whether a full-screen app (a game, video, presentation, and so on) is running. The wallpaper changes after it ends.
 - Check whether your laptop is plugged in. The app waits while running on battery power.
   To change wallpapers without waiting, turn off the two options in "Changing".
-- Check that the monitor has wallpaper folders and that the folders contain supported images (JPG / JPEG / PNG / BMP / WEBP).
+- Check that the monitor has wallpaper folders and that the folders contain supported images (JPG / JPEG / PNG / BMP / WEBP / HEIC / HEIF / AVIF).
 
-### WEBP Images Aren't Shown
+### WEBP, HEIC, or AVIF Images Aren't Shown
 
-Reading WEBP images requires the WebP support in Windows.
-Windows 11 includes it. On Windows 10, install "WebP Image Extensions" from the Microsoft Store.
+Reading WEBP, HEIC (HEIF), and AVIF images requires support for the format (an extension) in Windows.
+If it isn't installed, install the following from the Microsoft Store:
+
+- WEBP: "WebP Image Extensions" (included in Windows 11)
+- HEIC (such as photos taken with an iPhone): "HEIF Image Extensions" and "HEVC Video Extensions"
+- AVIF: "AV1 Video Extension"
+
+HEIC and AVIF images are converted to an image that fits the monitor resolution before they're set as the wallpaper, even when a single image is shown.
+When "Fit" is set to "Use the Windows setting", they follow the Windows fit setting at the time they're converted.
 
 ### I Can't Turn On "Start automatically with Windows"
 

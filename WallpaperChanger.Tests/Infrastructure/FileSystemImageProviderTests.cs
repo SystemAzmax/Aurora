@@ -42,6 +42,9 @@ public sealed class FileSystemImageProviderTests : IDisposable
             _temp.CreateFile("c.png"),
             _temp.CreateFile("d.bmp"),
             _temp.CreateFile("e.webp"),
+            _temp.CreateFile("f.heic"),
+            _temp.CreateFile("g.HEIF"),
+            _temp.CreateFile("h.avif"),
         ];
         _temp.CreateFile("note.txt");
         _temp.CreateFile("anim.gif");

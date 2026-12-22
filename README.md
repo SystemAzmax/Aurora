@@ -6,7 +6,7 @@ A multi-monitor wallpaper changer for Windows 10 / 11. It runs in the notificati
 
 ## Features
 
-- Choose wallpaper folders for each monitor (subfolders can be included). Supported images: JPG / JPEG / PNG / BMP / WEBP
+- Choose wallpaper folders for each monitor (subfolders can be included). Supported images: JPG / JPEG / PNG / BMP / WEBP / HEIC / HEIF / AVIF
 - Layouts: Single image, 2 × 2 tiles, 4 × 4 tiles, and Span (one image across multiple monitors)
 - Fit for a single image: Fill, Fit, Stretch, or Center (can be chosen for each monitor)
 - Selection: Random or In order
@@ -22,7 +22,7 @@ A multi-monitor wallpaper changer for Windows 10 / 11. It runs in the notificati
 ## Requirements
 
 - Windows 10 version 1809 or later, or Windows 11 (x64, x86, or ARM64)
-- WEBP images require the WebP codec for Windows (built into Windows 11; on Windows 10, install "WebP Image Extensions" from the Microsoft Store)
+- WEBP, HEIC, and AVIF images require the Windows extension for the format (WEBP: "WebP Image Extensions", built into Windows 11; HEIC: "HEIF Image Extensions" and "HEVC Video Extensions"; AVIF: "AV1 Video Extension"; all available from the Microsoft Store)
 
 ## Download
 

@@ -6,7 +6,7 @@ Windows 10 / 11 向けのマルチディスプレイ対応壁紙チェンジャ�
 
 ## 主な機能
 
-- モニターごとに壁紙のフォルダを設定できる（サブフォルダも検索できる）。対応する画像は JPG / JPEG / PNG / BMP / WEBP
+- モニターごとに壁紙のフォルダを設定できる（サブフォルダも検索できる）。対応する画像は JPG / JPEG / PNG / BMP / WEBP / HEIC / HEIF / AVIF
 - 表示レイアウト: 1 枚表示、4 分割表示（2 × 2）、16 分割表示（4 × 4）、スパン（複数のモニターにまたがる 1 枚表示）
 - 1 枚表示の表示方法: 画面を埋める、全体を表示、引き伸ばす、中央に表示（モニターごとに選べる）
 - 画像の選び方: ランダム、順送り
@@ -22,7 +22,7 @@ Windows 10 / 11 向けのマルチディスプレイ対応壁紙チェンジャ�
 ## 動作環境
 
 - Windows 10 バージョン 1809 以降、または Windows 11（x64・x86・ARM64）
-- WEBP の画像を使うには、Windows の WebP コーデックが必要（Windows 11 は標準搭載。Windows 10 は Microsoft Store の「WebP 画像拡張機能」を入れる）
+- WEBP・HEIC・AVIF の画像を使うには、その形式の Windows の拡張機能が必要（WEBP は「WebP 画像拡張機能」で、Windows 11 は標準搭載。HEIC は「HEIF 画像拡張機能」と「HEVC ビデオ拡張機能」、AVIF は「AV1 Video Extension」。どれも Microsoft Store で入手できる）
 
 ## 入手方法
 

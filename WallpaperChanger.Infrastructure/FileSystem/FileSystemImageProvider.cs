@@ -7,7 +7,7 @@ using WallpaperChanger.Infrastructure.Imaging;
 namespace WallpaperChanger.Infrastructure.FileSystem;
 
 /// <summary>
-/// ファイルシステムから対応形式（JPG / JPEG / PNG / BMP / WEBP）の画像を列挙する。
+/// ファイルシステムから対応形式（JPG / JPEG / PNG / BMP / WEBP / HEIC / HEIF / AVIF）の画像を列挙する。
 /// ファイルサイズが <see cref="ImageSourceLimits"/> の上限を超える画像は候補に含めない。
 /// 列挙結果はフォルダごとにキャッシュし、フォルダの変更を検知したとき、または
 /// <see cref="ImageProviderOptions.CacheDuration"/> が経過したときに列挙し直す。

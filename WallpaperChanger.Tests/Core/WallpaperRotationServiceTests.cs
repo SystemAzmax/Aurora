@@ -275,6 +275,7 @@ public sealed class WallpaperRotationServiceTests : IDisposable
         await _sut.NextAsync("MON1", TestContext.Current.CancellationToken);
 
         await _composer.DidNotReceive().ComposeAsync(Arg.Any<WallpaperCompositionRequest>(), Arg.Any<CancellationToken>());
+        await _wallpaper.DidNotReceive().GetWindowsFitAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -291,6 +292,53 @@ public sealed class WallpaperRotationServiceTests : IDisposable
                 && r.Fit == ImageFit.Fit && r.ImagePaths.SequenceEqual(new[] { Images[1] })),
             Arg.Any<CancellationToken>());
         await _wallpaper.Received(1).SetWallpaperAsync("MON1", @"C:\composite\grid.jpg", Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(@"C:\w\photo.heic")]
+    [InlineData(@"C:\w\photo.HEIF")]
+    [InlineData(@"C:\w\photo.avif")]
+    public async Task HEICとAVIFは一枚表示でもWindowsの調整方法に合わせた画像にして設定する(string image)
+    {
+        _images.GetImagesAsync(Arg.Any<IEnumerable<string>>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns([image]);
+        _wallpaper.GetWindowsFitAsync(Arg.Any<CancellationToken>()).Returns(ImageFit.Center);
+
+        await _sut.NextAsync("MON1", TestContext.Current.CancellationToken);
+
+        await _composer.Received(1).ComposeAsync(
+            Arg.Is<WallpaperCompositionRequest>(r =>
+                r.MonitorId == "MON1" && r.Columns == 1 && r.Width == 1920 && r.Height == 1080
+                && r.Fit == ImageFit.Center && r.ImagePaths.SequenceEqual(new[] { image })),
+            Arg.Any<CancellationToken>());
+        await _wallpaper.Received(1).SetWallpaperAsync("MON1", @"C:\composite\grid.jpg", Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task HEICでも表示方法を指定していればその表示方法で合成する()
+    {
+        await UseSingleImageFitAsync("MON1", ImageFit.Fit);
+        _images.GetImagesAsync(Arg.Any<IEnumerable<string>>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns([@"C:\w\photo.heic"]);
+        _wallpaper.GetWindowsFitAsync(Arg.Any<CancellationToken>()).Returns(ImageFit.Center);
+
+        await _sut.NextAsync("MON1", TestContext.Current.CancellationToken);
+
+        await _composer.Received(1).ComposeAsync(Arg.Is<WallpaperCompositionRequest>(r => r.Fit == ImageFit.Fit), Arg.Any<CancellationToken>());
+        await _wallpaper.DidNotReceive().GetWindowsFitAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task HEICを表示しているときは解像度が変わると作り直す()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        const string Heic = @"C:\w\photo.heic";
+        _images.GetImagesAsync(Arg.Any<IEnumerable<string>>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns([Heic]);
+        await _sut.NextAsync("MON1", ct);
+
+        WallpaperChangeResult result = await _sut.ReapplyAsync("MON1", ct);
+
+        Assert.True(result.AnyChanged);
+        await _composer.Received(2).ComposeAsync(
+            Arg.Is<WallpaperCompositionRequest>(r => r.ImagePaths.Count == 1 && r.ImagePaths[0] == Heic), Arg.Any<CancellationToken>());
     }
 
     [Fact]

@@ -139,7 +139,7 @@
     <value>Select a section (4 tiles each) to set its folders. If no section has folders, 16 images are chosen from the single-image folders. Once any section has folders, sections without folders are left blank (painted with the "Blank tile and margin color"). These settings are shared with the 2 × 2 tiles.</value>
   </data>
   <data name="FolderCaptionSingle" xml:space="preserve">
-    <value>Folders of images to show on this monitor (JPG / JPEG / PNG / BMP / WEBP)</value>
+    <value>Folders of images to show on this monitor (JPG / JPEG / PNG / BMP / WEBP / HEIC / HEIF / AVIF)</value>
   </data>
   <data name="FolderCaptionSpanFormat" xml:space="preserve">
     <value>Shows one image across the monitors set to Span ({0} connected), split to match the position of each monitor. Folders, subfolder search, selection and fit are shared by all monitors set to Span.</value>
@@ -604,7 +604,7 @@
     <value>Use the Windows setting</value>
   </data>
   <data name="SingleImageFitWindowsDescription" xml:space="preserve">
-    <value>Sets the image as is and shows it with the fit chosen in Windows "Personalization &gt; Background" (this Windows setting applies to all monitors).</value>
+    <value>Sets the image as is and shows it with the fit chosen in Windows "Personalization &gt; Background" (this Windows setting applies to all monitors). HEIC and AVIF images are converted to match this fit.</value>
   </data>
   <data name="SkipOnBattery" xml:space="preserve">
     <value>Don't change on battery power</value>

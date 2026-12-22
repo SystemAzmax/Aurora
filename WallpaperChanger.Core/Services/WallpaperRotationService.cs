@@ -559,9 +559,16 @@ public sealed partial class WallpaperRotationService : IWallpaperRotationService
         // Windows の設定は全モニター共通のため、指定していればモニターの解像度に合わせた画像を作る
         MonitorSettings settings = _settingsService.Current.GetMonitor(monitor.Id);
         ImageFit? singleImageFit = selection.IsSingleImage ? settings.SingleImageFit : null;
+
+        // Windows の壁紙がそのまま表示できるか分からない形式（HEIC・AVIF）は、Windows の調整方法に合わせて作った画像にする
+        if (selection.IsSingleImage && singleImageFit is null && SupportedImageFormats.RequiresConversion(selection.Images[0]!))
+        {
+            singleImageFit = await _wallpaperService.GetWindowsFitAsync(cancellationToken).ConfigureAwait(false);
+        }
+
         string wallpaperPath = selection.IsSingleImage && singleImageFit is null
             ? selection.Images[0]!
-            : await ComposeAsync(monitor, selection, settings, cancellationToken).ConfigureAwait(false);
+            : await ComposeAsync(monitor, selection, settings, singleImageFit, cancellationToken).ConfigureAwait(false);
 
         await SetOrDeferWallpaperAsync(monitor.Id, wallpaperPath, cancellationToken).ConfigureAwait(false);
         if (singleImageFit is null)
@@ -581,13 +588,18 @@ public sealed partial class WallpaperRotationService : IWallpaperRotationService
     /// 組の画像を、モニターの解像度の 1 枚に合成する。
     /// 1 枚表示は表示方法に合わせて（余白は黒）、分割表示はモニターの設定の収め方・間隔・色で合成する。
     /// </summary>
+    /// <param name="singleImageFit">1 枚表示の表示方法（1 枚表示のときだけ使う）。</param>
     private Task<string> ComposeAsync(
-        MonitorInfo monitor, WallpaperSelection selection, MonitorSettings settings, CancellationToken cancellationToken)
+        MonitorInfo monitor,
+        WallpaperSelection selection,
+        MonitorSettings settings,
+        ImageFit? singleImageFit,
+        CancellationToken cancellationToken)
     {
         (int columns, int rows) = selection.Layout.GetGridSize();
         WallpaperCompositionRequest request = selection.IsSingleImage
             ? new(monitor.Id, selection.Images, columns, rows, monitor.Width, monitor.Height,
-                Fit: settings.SingleImageFit ?? ImageFit.Fill)
+                Fit: singleImageFit ?? ImageFit.Fill)
             : new(monitor.Id, selection.Images, columns, rows, monitor.Width, monitor.Height,
                 Fit: settings.TileStyle.Fit, Gap: settings.TileStyle.Gap, GapColor: settings.TileStyle.GapColor,
                 EmptyColor: settings.TileStyle.EmptyColor);

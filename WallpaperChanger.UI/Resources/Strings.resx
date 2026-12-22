@@ -151,7 +151,7 @@
     <value>区画（4 マスずつ）を選んでフォルダを設定します。どの区画も未設定なら 1 枚表示のフォルダから 16 枚を選び、1 つでも設定すると、未設定の区画は空きマス（画像を置かず「空きマス・余白の色」で塗る）になります。4 分割のマスの設定と共通です。</value>
   </data>
   <data name="FolderCaptionSingle" xml:space="preserve">
-    <value>このモニターに表示する画像のフォルダ（JPG / JPEG / PNG / BMP / WEBP）</value>
+    <value>このモニターに表示する画像のフォルダ（JPG / JPEG / PNG / BMP / WEBP / HEIC / HEIF / AVIF）</value>
   </data>
   <data name="FolderCaptionSpanFormat" xml:space="preserve">
     <value>スパンを選んだモニター（接続中の {0} 台）をまとめて、1 枚の画像を各モニターの位置に合わせて分けて表示します。フォルダ・サブフォルダの検索・選び方・収め方は、スパンを選んだモニターで共通です。</value>
@@ -653,7 +653,7 @@
     <value>Windows の設定に従う</value>
   </data>
   <data name="SingleImageFitWindowsDescription" xml:space="preserve">
-    <value>画像をそのまま壁紙にし、Windows の「個人用設定 &gt; 背景」の調整方法で表示します（全モニター共通の設定です）。</value>
+    <value>画像をそのまま壁紙にし、Windows の「個人用設定 &gt; 背景」の調整方法で表示します（全モニター共通の設定です）。HEIC・AVIF の画像は、この調整方法に合わせた画像に変換して表示します。</value>
   </data>
   <data name="SkipOnBattery" xml:space="preserve">
     <value>バッテリーで動作しているときは切り替えない</value>
