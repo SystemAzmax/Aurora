@@ -11,19 +11,35 @@ namespace WallpaperChanger.UI.Services;
 
 /// <summary>
 /// Resources/TrayIcon.xaml に定義した TaskbarIcon を表示し、TrayIconViewModel と結び付ける。
-/// 通知は、ストア版ではトースト、exe 版（トーストを使えないとき）ではバルーンで表示する。
+/// 通知は、ストア版ではトースト、パッケージなしで動くとき（トーストを使えないとき）ではバルーンで表示する。
 /// </summary>
-internal sealed class TrayIconService(TrayIconViewModel viewModel, IToastNotificationService toastNotificationService) : ITrayIconService
+internal sealed class TrayIconService : ITrayIconService
 {
     private const string TrayIconResourceKey = "TrayIcon";
     private const string ContextMenuResourceKey = "TrayContextMenu";
     private const string ProgressPopupResourceKey = "TrayProgressPopup";
 
-    private readonly TrayIconViewModel _viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
-    private readonly IToastNotificationService _toastNotificationService =
-        toastNotificationService ?? throw new ArgumentNullException(nameof(toastNotificationService));
+    private readonly TrayIconViewModel _viewModel;
+    private readonly IToastNotificationService _toastNotificationService;
+    private readonly Action<string, string, BalloonIcon> _showBalloon;
     private TaskbarIcon? _taskbarIcon;
     private bool _disposed;
+
+    public TrayIconService(TrayIconViewModel viewModel, IToastNotificationService toastNotificationService)
+        : this(viewModel, toastNotificationService, showBalloon: null)
+    {
+    }
+
+    /// <summary>テスト用。バルーン通知の表示を差し替える（null ならトレイのアイコンに表示する）。</summary>
+    internal TrayIconService(
+        TrayIconViewModel viewModel,
+        IToastNotificationService toastNotificationService,
+        Action<string, string, BalloonIcon>? showBalloon)
+    {
+        _viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
+        _toastNotificationService = toastNotificationService ?? throw new ArgumentNullException(nameof(toastNotificationService));
+        _showBalloon = showBalloon ?? ((title, message, icon) => _taskbarIcon?.ShowBalloonTip(title, message, icon));
+    }
 
     public void Show()
     {
@@ -87,7 +103,7 @@ internal sealed class TrayIconService(TrayIconViewModel viewModel, IToastNotific
             return;
         }
 
-        _taskbarIcon?.ShowBalloonTip(title, message, balloonIcon);
+        _showBalloon(title, message, balloonIcon);
     }
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)

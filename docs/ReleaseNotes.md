@@ -2,6 +2,36 @@
 
 Microsoft Store の「このバージョンの新機能」（listingData の `ReleaseNotes`、1,500 文字まで）に入れる文面を、バージョンごとに残す。新しいバージョンを上に足す。各言語のコードブロックの中身を、そのまま貼り付ける。
 
+## 1.2.0
+
+### 日本語（ja-jp）
+
+```text
+【新機能】
+・HEIC・AVIF: iPhone で撮った写真などの HEIC と AVIF の画像も、壁紙に使えるようになりました。画像を読むには、Microsoft Store の「HEIF 画像拡張機能」などが必要です。
+・画像の絞り込み: 設定画面の「ランダム設定」で、「モニターの向きに合う画像だけを選ぶ」と「小さすぎる画像を選ばない」をモニターごとに選べるようになりました。
+・ロック画面: 「メイン モニターの壁紙をロック画面にも使う」をオンにすると、ロック画面にも同じ画像を表示します（既定はオフ）。
+
+【改善】
+・通知を Windows の通知で表示し、通知センターに残るようにしました。
+・「順送り」で、表示できない画像があると、次の画像に進めなくなる不具合を直しました。
+・そのほか、細かな表示を直しました。
+```
+
+### English (en-us)
+
+```text
+New features
+- HEIC and AVIF: You can now use HEIC and AVIF images, such as photos taken with an iPhone, as wallpapers. To read them, you need an extension from the Microsoft Store, such as "HEIF Image Extensions".
+- Image filters: In Settings, under Selection, you can now choose "Only choose images that match the monitor orientation" and "Don't choose images that are too small" for each monitor.
+- Lock screen: Turn on "Also use the main display's wallpaper for the lock screen" to show the same image on your lock screen (off by default).
+
+Improvements
+- Notifications now appear as Windows notifications and stay in the notification center.
+- Fixed an issue where "In order" could get stuck on an image that couldn't be shown.
+- Fixed other minor display issues.
+```
+
 ## 1.1.0
 
 ### 日本語（ja-jp）

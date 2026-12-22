@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Windows.Media.Imaging;
 using Microsoft.Extensions.Logging;
 using WallpaperChanger.Core.Interfaces;
+using WallpaperChanger.Infrastructure.Imaging;
 using Windows.Storage;
 using Windows.System.UserProfile;
 
@@ -121,7 +122,8 @@ internal sealed partial class WindowsLockScreenService : ILockScreenService
 
         string extension = Path.GetExtension(imagePath);
         bool copyAsIs = CopyableExtensions.Contains(extension);
-        string timestamp = _timeProvider.GetLocalNow().ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture);
+        // 古いものは名前の順で消すため、UTC で名前を付ける（地方時では、夏時間の終わりなどで時計が戻ると順番が逆になる）
+        string timestamp = _timeProvider.GetUtcNow().ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture);
         string baseName = FilePrefix + timestamp;
         string outputExtension = copyAsIs ? extension.ToLowerInvariant() : ".jpg";
 
@@ -155,17 +157,21 @@ internal sealed partial class WindowsLockScreenService : ILockScreenService
         return outputPath;
     }
 
+    /// <summary>
+    /// JPEG に変換する。メタデータは引き継がないため、撮影時の向き（EXIF）は、ここで回転・反転して画素に反映しておく。
+    /// </summary>
     private static void ConvertToJpeg(string sourcePath, string outputPath)
     {
-        BitmapFrame frame;
+        BitmapSource image;
         using (var source = new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read))
         {
-            // OnLoad で読み終えてからファイルを閉じる
-            frame = BitmapDecoder.Create(source, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad).Frames[0];
+            // OnLoad で読み終えてからファイルを閉じる。向きもファイルを開いている間に読む
+            BitmapFrame frame = BitmapDecoder.Create(source, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad).Frames[0];
+            image = ExifOrientation.Apply(frame, ExifOrientation.Read(frame));
         }
 
         var encoder = new JpegBitmapEncoder { QualityLevel = 95 };
-        encoder.Frames.Add(BitmapFrame.Create(frame));
+        encoder.Frames.Add(BitmapFrame.Create(image));
         using var output = new FileStream(outputPath, FileMode.Create, FileAccess.Write, FileShare.None);
         encoder.Save(output);
     }

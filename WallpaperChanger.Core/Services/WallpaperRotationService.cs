@@ -45,14 +45,14 @@ public sealed partial class WallpaperRotationService : IWallpaperRotationService
     /// </summary>
     private readonly Dictionary<string, string> _deferredWallpapers = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>向き・大きさの条件で候補を絞るときに、大きさを調べる画像の数の上限（1 回の切り替えで、フォルダの組ごと）。</summary>
+    private const int MaxImagesToInspect = 48;
+
     /// <summary>
     /// 新しく選んだのに表示できなかった組（読めない画像を含むなど）。モニターの ID（スパンは <see cref="SpanHistoryKey"/>）ごと。
     /// 表示できなかった組は履歴に残らないため、これが無いと、順送りでは毎回同じ組を選び、先に進めなくなる。
     /// 次に選ぶときの基準にし、そのモニターで壁紙を表示できたら消す。_gate の内側でのみ読み書きする。
     /// </summary>
-    /// <summary>向き・大きさの条件で候補を絞るときに、大きさを調べる画像の数の上限（1 回の切り替えで、フォルダの組ごと）。</summary>
-    private const int MaxImagesToInspect = 48;
-
     private readonly Dictionary<string, WallpaperSelection> _failedSelections = new(StringComparer.OrdinalIgnoreCase);
 
     // 以下は _gate の内側でのみ読み書きする
@@ -601,7 +601,7 @@ public sealed partial class WallpaperRotationService : IWallpaperRotationService
         var accepted = new List<int>(count);
         for (int i = 0; i < candidates.Length && accepted.Count < count; i++)
         {
-            if (await _dimensionsReader.ReadAsync(candidates[i], cancellationToken).ConfigureAwait(false) is { } dimensions
+            if (await ReadDimensionsAsync(candidates[i], cancellationToken).ConfigureAwait(false) is { } dimensions
                 && conditions.Accepts(dimensions))
             {
                 accepted.Add(i);
@@ -630,6 +630,26 @@ public sealed partial class WallpaperRotationService : IWallpaperRotationService
         }
 
         return picked;
+    }
+
+    /// <summary>
+    /// 画像の大きさを調べる。読み取りで例外が出た画像も、読めない画像（null）として扱う。
+    /// </summary>
+    /// <remarks>
+    /// 選んでいる途中の例外は、表示できなかった組（<see cref="_failedSelections"/>）として記録されないため、
+    /// 外へ出すと、順送りでは毎回同じ候補を読み、先に進めなくなる。キャンセルだけはそのまま投げる。
+    /// </remarks>
+    private async Task<ImageDimensions?> ReadDimensionsAsync(string imagePath, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await _dimensionsReader.ReadAsync(imagePath, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            LogDimensionsReadFailed(ex, imagePath);
+            return null;
+        }
     }
 
     /// <summary>
@@ -986,6 +1006,9 @@ public sealed partial class WallpaperRotationService : IWallpaperRotationService
 
     [LoggerMessage(Level = LogLevel.Information, Message = "向き・大きさの条件に合う画像が見つからないため、条件を使わずに選びます（向き: {MatchOrientation}、小さすぎる画像: {SkipSmallImages}）")]
     private partial void LogNoMatchingImages(bool matchOrientation, bool skipSmallImages);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "画像の大きさを調べられなかったため、条件に合わない画像として扱います: {Path}")]
+    private partial void LogDimensionsReadFailed(Exception exception, string path);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "選んだ画像を表示できなかったため、次はこの画像の次から選びます: {Images}")]
     private partial void LogSelectionSkipped(IReadOnlyList<string?> images);

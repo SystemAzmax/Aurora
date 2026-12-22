@@ -80,6 +80,8 @@ Visual Studio のビルドの仕組みを使うため、`dotnet build` ではビ
 
 - ストアに提出するパッケージは、4 つ目の数字（リビジョン）を 0 にする必要があります。
 - 画面では、4 つ目の数字が 0 のときは省いて `1.1.0` のように表示します。
+- 「このアプリについて」の表示を確かめるテスト（`AppInfoProviderTests` と `SettingsViewModelTests`）は、
+  `Directory.Build.props` のバージョンを期待しています。バージョンを上げたら、テストの期待値も合わせてください。
 - アプリ名（`<Product>`）と著作権表記（`<Copyright>`）も `Directory.Build.props` にあります。
   著作権表記は、Partner Center のストア登録情報の「著作権と商標の情報」と同じ文にします。
 

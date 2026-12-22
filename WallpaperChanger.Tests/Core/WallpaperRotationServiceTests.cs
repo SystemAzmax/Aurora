@@ -493,6 +493,55 @@ public sealed class WallpaperRotationServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task 大きさを調べるときに例外が出た画像は読めない画像として扱い順送りを先に進める()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        await UseConditionsAsync("MON1", matchOrientation: true);
+        _wallpaper.GetWallpaperAsync("MON1", Arg.Any<CancellationToken>()).Returns(Images[0]);
+        // 読み取りが想定していない例外（壊れた画像で WIC が投げる COMException など）を投げた場合
+        _dimensions.SetThrows(Images[1], new InvalidDataException("broken image"));
+
+        // 失敗したモニターがあれば例外になる
+        WallpaperChangeResult result = await _sut.NextAsync("MON1", ct);
+
+        Assert.True(result.AnyChanged);
+        await _wallpaper.Received(1).SetWallpaperAsync("MON1", Images[2], Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task 分割表示で条件に合う画像が足りなければ合わなかった候補の前のものから補う()
+    {
+        string[] images = [@"C:\w\a.jpg", @"C:\w\b.jpg", @"C:\w\c.jpg", @"C:\w\d.jpg", @"C:\w\e.jpg", @"C:\w\f.jpg"];
+        _images.GetImagesAsync(Arg.Any<IEnumerable<string>>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(images);
+        await UseGridLayoutAsync("MON1");
+        await UseConditionsAsync("MON1", skipSmallImages: true);
+        foreach (string image in images)
+        {
+            _dimensions.Set(image, 300, 200); // マス（960 × 540）を埋めるのに 3.2 倍
+        }
+
+        _dimensions.Set(images[4], 1920, 1080); // 合うのは e だけ
+
+        await _sut.NextAsync("MON1", TestContext.Current.CancellationToken);
+
+        // 合う e と、合わなかった候補の前から 3 枚を、候補の順のまま並べる（条件を使わなければ a〜d になる）
+        Assert.Equal([images[0], images[1], images[2], images[4]], ComposedImages());
+    }
+
+    [Fact]
+    public async Task 分割表示で候補がマスの数より少なければ選んだ画像を繰り返す()
+    {
+        string[] images = [@"C:\w\a.jpg", @"C:\w\b.jpg"];
+        _images.GetImagesAsync(Arg.Any<IEnumerable<string>>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(images);
+        await UseGridLayoutAsync("MON1");
+        await UseConditionsAsync("MON1", skipSmallImages: true);
+
+        await _sut.NextAsync("MON1", TestContext.Current.CancellationToken);
+
+        Assert.Equal([images[0], images[1], images[0], images[1]], ComposedImages());
+    }
+
+    [Fact]
     public async Task スパンでは条件を使わない()
     {
         await UseSpanAsync(["MON1", "MON2"]);

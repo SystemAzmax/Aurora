@@ -615,7 +615,7 @@ public sealed class SettingsViewModelTests : IDisposable
 
         _messageDialog.Received(1).ShowMessage(
             "オーロラ壁紙チェンジャー について",
-            Arg.Is<string>(m => m.StartsWith("オーロラ壁紙チェンジャー\nバージョン 1.0.0（exe 版）", StringComparison.Ordinal)
+            Arg.Is<string>(m => m.StartsWith("オーロラ壁紙チェンジャー\nバージョン 1.2.0（exe 版）", StringComparison.Ordinal)
                 && m.EndsWith("\n\n© 2026 SystemAzmax", StringComparison.Ordinal)));
     }
 

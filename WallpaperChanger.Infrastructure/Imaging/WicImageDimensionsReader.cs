@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Runtime.InteropServices;
 using System.Windows.Media.Imaging;
 using Microsoft.Extensions.Logging;
 using WallpaperChanger.Core.Interfaces;
@@ -69,10 +70,11 @@ internal sealed partial class WicImageDimensionsReader(ILogger<WicImageDimension
                 ? new ImageDimensions(height, width)
                 : new ImageDimensions(width, height);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException
-                                       or FileFormatException or ArgumentException or InvalidOperationException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or FileFormatException
+                                       or COMException or ArgumentException or InvalidOperationException or OverflowException)
         {
-            // 読めない画像は条件に合わないものとして扱う（表示しようとしても失敗するため）
+            // 読めない画像は条件に合わないものとして扱う（表示しようとしても失敗するため）。
+            // 壊れた画像や細工された画像では、WIC が COMException などを投げることがある（ImagePreviewLoader と同じ種類を捕まえる）
             LogUnreadable(ex, imagePath);
             return null;
         }

@@ -2,6 +2,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
+using WallpaperChanger.Infrastructure.Imaging;
 using WallpaperChanger.Infrastructure.LockScreen;
 using WallpaperChanger.Tests.Fakes;
 
@@ -61,6 +62,33 @@ public sealed class WindowsLockScreenServiceTests : IDisposable
         BitmapDecoder decoder = BitmapDecoder.Create(new Uri(applied), BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
         Assert.IsType<JpegBitmapDecoder>(decoder);
         Assert.Equal(40, decoder.Frames[0].PixelWidth);
+    }
+
+    [Fact]
+    public async Task JPEGに変換するときは撮影時の向きに従って回転する()
+    {
+        // 200 × 100 で保存し、「時計回りに 90° 回転して表示する」（Orientation = 6）を付けた TIFF
+        string source = CreateOrientedTiff("oriented.tif", orientation: 6);
+
+        await CreateSut().SetImageAsync(source, TestContext.Current.CancellationToken);
+
+        // 変換後は向きの情報を持たないため、画素を回転して縦長にしておく
+        BitmapFrame frame = BitmapDecoder.Create(
+            new Uri(Assert.Single(_applied)), BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames[0];
+        Assert.Equal((100, 200), (frame.PixelWidth, frame.PixelHeight));
+        Assert.Equal(ExifOrientation.Normal, ExifOrientation.Read(frame));
+    }
+
+    [Fact]
+    public async Task コピーの名前は地方時ではなくUTCの時刻で付ける()
+    {
+        // 地方時は UTC + 9 時間（18 時）。夏時間の終わりで時計が戻っても、名前の順が時刻の順のままになるようにする
+        _time.SetLocalTimeZone(TimeZoneInfo.CreateCustomTimeZone("UTC+9", TimeSpan.FromHours(9), "UTC+9", "UTC+9"));
+        string source = CreateImage("photo.jpg", new JpegBitmapEncoder());
+
+        await CreateSut().SetImageAsync(source, TestContext.Current.CancellationToken);
+
+        Assert.Equal("lockscreen_20261223-090000-000.jpg", Path.GetFileName(Assert.Single(_applied)));
     }
 
     [Fact]
@@ -137,6 +165,24 @@ public sealed class WindowsLockScreenServiceTests : IDisposable
         BitmapSource bitmap = BitmapSource.Create(Width, Height, 96, 96, PixelFormats.Bgr32, null, pixels, Width * 4);
         string path = Path.Combine(_temp.Path, name);
         encoder.Frames.Add(BitmapFrame.Create(bitmap));
+        using var stream = File.Create(path);
+        encoder.Save(stream);
+        return path;
+    }
+
+    /// <summary>200 × 100 の画像を、撮影時の向き（EXIF の Orientation）を付けて TIFF で保存する（ロック画面用には JPEG に変換される形式）。</summary>
+    private string CreateOrientedTiff(string name, int orientation)
+    {
+        const int Width = 200;
+        const int Height = 100;
+        byte[] pixels = new byte[Width * Height * 4];
+        BitmapSource bitmap = BitmapSource.Create(Width, Height, 96, 96, PixelFormats.Bgr32, null, pixels, Width * 4);
+        var metadata = new BitmapMetadata("tiff");
+        metadata.SetQuery("System.Photo.Orientation", (ushort)orientation);
+
+        var encoder = new TiffBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(bitmap, null, metadata, null));
+        string path = Path.Combine(_temp.Path, name);
         using var stream = File.Create(path);
         encoder.Save(stream);
         return path;

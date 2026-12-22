@@ -259,6 +259,7 @@ In the Start menu, right-click "Aurora Wallpaper Changer" and choose "Uninstall"
 - Information the app saved on your PC, such as settings, wallpaper history, and logs, is also deleted.
   To keep your settings for later, save them with "Export settings" before uninstalling.
 - Your wallpaper does not go back to the original one. Set it again in Windows "Settings > Personalization > Background".
+- If "Also use the main display's wallpaper for the lock screen" was on, your lock screen does not go back to the original one either. Choose it again in Windows "Settings > Personalization > Lock screen".
 
 ## Contact
 

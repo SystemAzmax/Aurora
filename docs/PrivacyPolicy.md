@@ -5,6 +5,7 @@
 ## 日本語
 
 制定日: 2026 年 11 月 8 日
+改定日: 2026 年 12 月 23 日
 
 SystemAzmax（以下「開発者」）は、Windows 用アプリ「オーロラ壁紙チェンジャー」（英語名: Aurora Wallpaper Changer。以下「本アプリ」）における
 利用者の情報の取り扱いについて、次のとおり定めます。
@@ -23,13 +24,15 @@ SystemAzmax（以下「開発者」）は、Windows 用アプリ「オーロラ�
 - 設定（壁紙のフォルダの場所、表示レイアウト、切り替え間隔、表示しない画像の一覧、モニターの名前など）
 - 壁紙の履歴（表示した画像の場所と、順送りで次に表示する位置）
 - 壁紙のフォルダの画像を組み合わせて作った画像（分割表示などで、壁紙として表示するためのもの）
+- ロック画面に設定するための画像のコピー（「メイン モニターの壁紙をロック画面にも使う」をオンにした場合）
 - エラーの記録（ログ）。エラーの内容のほか、ファイルの場所（Windows のユーザー名を含むことがあります）が記録されることがあります
 
 Microsoft Store からインストールした場合、これらの情報は、本アプリをアンインストールすると削除されます。
 
 本アプリは、利用者が選んだフォルダの画像を読み込み、Windows の機能を使って壁紙に設定します。
 壁紙の設定と、「Windows の起動時に自動的に開始する」の設定は、Windows に保存されます。
-本アプリをアンインストールしても、壁紙は元の壁紙には戻りません。
+「メイン モニターの壁紙をロック画面にも使う」をオンにした場合は、ロック画面の設定も Windows に保存されます。
+本アプリをアンインストールしても、壁紙とロック画面は元には戻りません。
 
 ### Microsoft の製品が扱う情報
 
@@ -50,6 +53,7 @@ Windows や Microsoft Store など、Microsoft の製品やサービスが扱う
 ## English
 
 Effective date: November 8, 2026
+Last updated: December 23, 2026
 
 This privacy policy describes how SystemAzmax (the "developer") handles user information
 in Aurora Wallpaper Changer (the "app"), an app for Windows.
@@ -68,13 +72,15 @@ This information is never sent to the developer.
 - Settings, such as the locations of your wallpaper folders, the layout, the change interval, the list of hidden images, and monitor names
 - Wallpaper history (the locations of the images shown, and the position of the next image when showing images in order)
 - Images created by combining images from your wallpaper folders (used as wallpapers, for example when showing tiles)
+- Copies of images to set as the lock screen (if "Also use the main display's wallpaper for the lock screen" is on)
 - Error logs. In addition to the error details, a log may include file locations, which may contain your Windows user name
 
 If you installed the app from the Microsoft Store, this information is deleted when you uninstall the app.
 
 The app reads images from the folders you choose and sets them as your wallpaper by using Windows features.
 The wallpaper setting and the "Start automatically with Windows" setting are stored by Windows.
-Uninstalling the app does not restore your previous wallpaper.
+If "Also use the main display's wallpaper for the lock screen" is on, the lock screen setting is also stored by Windows.
+Uninstalling the app does not restore your previous wallpaper or lock screen.
 
 ### Information Handled by Microsoft Products
 

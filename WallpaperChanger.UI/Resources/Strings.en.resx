@@ -277,7 +277,7 @@
     <value>Detected a change in monitor positions.</value>
   </data>
   <data name="MonitorPrimaryDetailsFormat" xml:space="preserve">
-    <value>{0} · Primary</value>
+    <value>{0} · Main display</value>
   </data>
   <data name="MonitorWithResolutionFormat" xml:space="preserve">
     <value>{0} ({1})</value>
