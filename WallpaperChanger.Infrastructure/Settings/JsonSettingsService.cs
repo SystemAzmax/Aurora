@@ -130,7 +130,10 @@ internal sealed partial class JsonSettingsService : ISettingsService, IDisposabl
     {
         ArgumentNullException.ThrowIfNull(imported);
 
-        await UpdateAsync(_ => imported, cancellationToken).ConfigureAwait(false);
+        // ロック画面は、確かめずにオンにならないよう、この PC の今の設定を引き継ぐ
+        await UpdateAsync(
+            current => imported with { UseWallpaperForLockScreen = current.UseWallpaperForLockScreen },
+            cancellationToken).ConfigureAwait(false);
         LogSettingsImported();
     }
 

@@ -861,4 +861,29 @@
   <data name="OperationSaveSkipSmallImages" xml:space="preserve">
     <value>save the image size option</value>
   </data>
+  <data name="UseWallpaperForLockScreen" xml:space="preserve">
+    <value>Also use the main display's wallpaper for the lock screen</value>
+  </data>
+  <data name="UseWallpaperForLockScreenDescription" xml:space="preserve">
+    <value>Each time the wallpaper changes, the lock screen shows the same image. Turning this off doesn't bring back your previous lock screen (such as Windows spotlight). To restore it, choose it again in Windows Settings &gt; Personalization &gt; Lock screen.</value>
+  </data>
+  <data name="UseWallpaperForLockScreenConfirmTitle" xml:space="preserve">
+    <value>Use the wallpaper for the lock screen</value>
+  </data>
+  <data name="UseWallpaperForLockScreenConfirmMessage" xml:space="preserve">
+    <value>From now on, the lock screen image changes each time the wallpaper changes.
+
+Your current lock screen image or Windows spotlight will be replaced. Turning this setting off won't bring it back from this app. To restore it, choose it again in Windows Settings &gt; Personalization &gt; Lock screen.
+
+Use the wallpaper for the lock screen?</value>
+  </data>
+  <data name="UseWallpaperForLockScreenEnabled" xml:space="preserve">
+    <value>The lock screen will use the same image starting with the next wallpaper change.</value>
+  </data>
+  <data name="UseWallpaperForLockScreenDisabled" xml:space="preserve">
+    <value>The lock screen image will no longer change. The current lock screen image stays as it is.</value>
+  </data>
+  <data name="OperationSaveLockScreen" xml:space="preserve">
+    <value>save the lock screen setting</value>
+  </data>
 </root>

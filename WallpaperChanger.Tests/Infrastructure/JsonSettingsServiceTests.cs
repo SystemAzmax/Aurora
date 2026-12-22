@@ -467,6 +467,21 @@ public sealed class JsonSettingsServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task 設定を読み込んでもロック画面に壁紙を使うかは今の設定のままにする()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        using JsonSettingsService sut = CreateSut();
+
+        await sut.ImportAsync(new AppSettings { UseWallpaperForLockScreen = true, IntervalMinutes = 90 }, ct);
+        Assert.False(sut.Current.UseWallpaperForLockScreen);
+        Assert.Equal(90, sut.Current.IntervalMinutes);
+
+        await sut.UpdateAsync(s => s with { UseWallpaperForLockScreen = true }, ct);
+        await sut.ImportAsync(new AppSettings(), ct);
+        Assert.True(sut.Current.UseWallpaperForLockScreen);
+    }
+
+    [Fact]
     public async Task 書き出し先にファイルがあれば上書きする()
     {
         CancellationToken ct = TestContext.Current.CancellationToken;

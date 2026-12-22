@@ -221,6 +221,7 @@ public sealed class BindingErrorTests
             Substitute.For<ISettingsFileDialogService>(),
             Substitute.For<IMonitorSettingsInheritor>(),
             Substitute.For<IAppearanceService>(),
+            Substitute.For<ILockScreenService>(),
             new InlineUiDispatcher(),
             NullLogger<SettingsViewModel>.Instance);
     }

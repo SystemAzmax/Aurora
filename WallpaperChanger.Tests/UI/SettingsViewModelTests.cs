@@ -30,6 +30,7 @@ public sealed class SettingsViewModelTests : IDisposable
     private readonly ISettingsFileDialogService _settingsFileDialog = Substitute.For<ISettingsFileDialogService>();
     private readonly IMonitorSettingsInheritor _inheritor = Substitute.For<IMonitorSettingsInheritor>();
     private readonly IAppearanceService _appearance = Substitute.For<IAppearanceService>();
+    private readonly ILockScreenService _lockScreen = Substitute.For<ILockScreenService>();
     private readonly InMemorySettingsService _settings;
     private readonly SettingsViewModel _sut;
 
@@ -52,7 +53,7 @@ public sealed class SettingsViewModelTests : IDisposable
 
         _sut = new SettingsViewModel(
             _monitors, _settings, _wallpaper, _rotation, _scheduler, _folderPicker, _previewLoader, _identifier, _startup, _watcher,
-            _logDirectory, _folderLauncher, _messageDialog, _settingsFileDialog, _inheritor, _appearance,
+            _logDirectory, _folderLauncher, _messageDialog, _settingsFileDialog, _inheritor, _appearance, _lockScreen,
             new InlineUiDispatcher(), NullLogger<SettingsViewModel>.Instance);
     }
 
@@ -347,6 +348,51 @@ public sealed class SettingsViewModelTests : IDisposable
         _sut.SelectedMonitor = _sut.Monitors[1];
         Assert.True(_sut.MatchOrientation);
         Assert.True(_sut.SkipSmallImages);
+    }
+
+    // ---- ロック画面 ----
+
+    [Fact]
+    public async Task ロック画面にも壁紙を使う設定はオンにする前に確かめてから保存する()
+    {
+        await _sut.InitializeCommand.ExecuteAsync(null);
+        _messageDialog.Confirm(Arg.Any<string>(), Arg.Any<string>()).Returns(true);
+
+        _sut.UseWallpaperForLockScreen = true;
+
+        _messageDialog.Received(1).Confirm(Arg.Any<string>(), Arg.Any<string>());
+        Assert.True(_settings.Current.UseWallpaperForLockScreen);
+
+        // オフに戻すときは確かめない
+        _sut.UseWallpaperForLockScreen = false;
+
+        _messageDialog.Received(1).Confirm(Arg.Any<string>(), Arg.Any<string>());
+        Assert.False(_settings.Current.UseWallpaperForLockScreen);
+    }
+
+    [Fact]
+    public async Task ロック画面の確認でキャンセルしたらオフのままにする()
+    {
+        await _sut.InitializeCommand.ExecuteAsync(null);
+        _messageDialog.Confirm(Arg.Any<string>(), Arg.Any<string>()).Returns(false);
+
+        _sut.UseWallpaperForLockScreen = true;
+
+        Assert.False(_sut.UseWallpaperForLockScreen);
+        Assert.False(_settings.Current.UseWallpaperForLockScreen);
+    }
+
+    [Fact]
+    public async Task 保存したロック画面の設定は確かめずに読み込む()
+    {
+        await _settings.UpdateAsync(s => s with { UseWallpaperForLockScreen = true }, TestContext.Current.CancellationToken);
+        _lockScreen.IsSupported.Returns(true);
+
+        await _sut.InitializeCommand.ExecuteAsync(null);
+
+        Assert.True(_sut.UseWallpaperForLockScreen);
+        Assert.True(_sut.IsLockScreenSupported);
+        _messageDialog.DidNotReceive().Confirm(Arg.Any<string>(), Arg.Any<string>());
     }
 
     [Fact]

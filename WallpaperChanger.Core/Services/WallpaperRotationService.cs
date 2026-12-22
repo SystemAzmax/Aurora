@@ -28,6 +28,7 @@ public sealed partial class WallpaperRotationService : IWallpaperRotationService
     private readonly IWallpaperHistoryStore _historyStore;
     private readonly Dictionary<ImageSelectionMode, IImageSelector> _selectors;
     private readonly IImageDimensionsReader _dimensionsReader;
+    private readonly ILockScreenService _lockScreen;
     private readonly ILogger<WallpaperRotationService> _logger;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly Dictionary<string, WallpaperHistory> _histories = new(StringComparer.OrdinalIgnoreCase);
@@ -67,6 +68,7 @@ public sealed partial class WallpaperRotationService : IWallpaperRotationService
         IWallpaperHistoryStore historyStore,
         IEnumerable<IImageSelector> selectors,
         IImageDimensionsReader dimensionsReader,
+        ILockScreenService lockScreen,
         ILogger<WallpaperRotationService> logger)
     {
         ArgumentNullException.ThrowIfNull(selectors);
@@ -78,6 +80,7 @@ public sealed partial class WallpaperRotationService : IWallpaperRotationService
         _settingsService = settingsService ?? throw new ArgumentNullException(nameof(settingsService));
         _historyStore = historyStore ?? throw new ArgumentNullException(nameof(historyStore));
         _dimensionsReader = dimensionsReader ?? throw new ArgumentNullException(nameof(dimensionsReader));
+        _lockScreen = lockScreen ?? throw new ArgumentNullException(nameof(lockScreen));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _selectors = selectors.ToDictionary(s => s.Mode);
     }
@@ -180,7 +183,8 @@ public sealed partial class WallpaperRotationService : IWallpaperRotationService
             IReadOnlyList<MonitorInfo> monitors = await _monitorService.GetMonitorsAsync(cancellationToken).ConfigureAwait(false);
             foreach (MonitorInfo monitor in monitors)
             {
-                string? path = _deferredWallpapers.GetValueOrDefault(monitor.Id)
+                string? deferred = _deferredWallpapers.GetValueOrDefault(monitor.Id);
+                string? path = deferred
                     ?? await _wallpaperService.GetWallpaperAsync(monitor.Id, cancellationToken).ConfigureAwait(false);
                 if (path is null)
                 {
@@ -190,6 +194,12 @@ public sealed partial class WallpaperRotationService : IWallpaperRotationService
                 try
                 {
                     await _wallpaperService.SetWallpaperAsync(monitor.Id, path, cancellationToken).ConfigureAwait(false);
+
+                    // 隠している間に選んだ壁紙は、ロック画面にもまだ設定していない
+                    if (deferred is not null)
+                    {
+                        await UpdateLockScreenAsync(monitor, deferred, cancellationToken).ConfigureAwait(false);
+                    }
                 }
                 catch (FileNotFoundException)
                 {
@@ -208,6 +218,29 @@ public sealed partial class WallpaperRotationService : IWallpaperRotationService
     }
 
     public void Dispose() => _gate.Dispose();
+
+    /// <summary>
+    /// 設定で選んでいれば、メイン モニターの壁紙をロック画面にも設定する。壁紙を隠している間は設定しない（表示に戻すときに設定する）。
+    /// ロック画面は付け足しの機能のため、設定できなくても壁紙の切り替えは失敗にせず、ログに残すだけにする。
+    /// </summary>
+    private async Task UpdateLockScreenAsync(MonitorInfo monitor, string wallpaperPath, CancellationToken cancellationToken)
+    {
+        AppSettings settings = _settingsService.Current;
+        if (!monitor.IsPrimary || !settings.UseWallpaperForLockScreen || settings.IsWallpaperHidden || !_lockScreen.IsSupported)
+        {
+            return;
+        }
+
+        try
+        {
+            await _lockScreen.SetImageAsync(wallpaperPath, cancellationToken).ConfigureAwait(false);
+            LogLockScreenChanged(wallpaperPath);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            LogLockScreenFailed(ex, wallpaperPath);
+        }
+    }
 
     /// <summary>
     /// 壁紙を Windows に設定する。壁紙を隠している間は設定せず、表示に戻すときのために覚えておく
@@ -699,6 +732,7 @@ public sealed partial class WallpaperRotationService : IWallpaperRotationService
             : await ComposeAsync(monitor, selection, settings, singleImageFit, cancellationToken).ConfigureAwait(false);
 
         await SetOrDeferWallpaperAsync(monitor.Id, wallpaperPath, cancellationToken).ConfigureAwait(false);
+        await UpdateLockScreenAsync(monitor, wallpaperPath, cancellationToken).ConfigureAwait(false);
         if (singleImageFit is null)
         {
             _fittedSingleImageMonitors.Remove(monitor.Id);
@@ -836,6 +870,7 @@ public sealed partial class WallpaperRotationService : IWallpaperRotationService
         {
             string wallpaperPath = paths[monitor.Id];
             await SetOrDeferWallpaperAsync(monitor.Id, wallpaperPath, cancellationToken).ConfigureAwait(false);
+            await UpdateLockScreenAsync(monitor, wallpaperPath, cancellationToken).ConfigureAwait(false);
             _fittedSingleImageMonitors.Remove(monitor.Id);
             WallpaperChanged?.Invoke(this, new WallpaperChangedEventArgs(monitor.Id, wallpaperPath, selection));
         }
@@ -942,6 +977,12 @@ public sealed partial class WallpaperRotationService : IWallpaperRotationService
 
     [LoggerMessage(Level = LogLevel.Information, Message = "選んだ画像が見つからないため、壁紙フォルダを列挙し直して選び直します: {Monitor}")]
     private partial void LogStaleImageList(string monitor);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "ロック画面の画像を変更しました: {Path}")]
+    private partial void LogLockScreenChanged(string path);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "ロック画面の画像を変更できませんでした: {Path}")]
+    private partial void LogLockScreenFailed(Exception exception, string path);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "向き・大きさの条件に合う画像が見つからないため、条件を使わずに選びます（向き: {MatchOrientation}、小さすぎる画像: {SkipSmallImages}）")]
     private partial void LogNoMatchingImages(bool matchOrientation, bool skipSmallImages);

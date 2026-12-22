@@ -934,4 +934,29 @@
   <data name="OperationSaveSkipSmallImages" xml:space="preserve">
     <value>大きさの条件の保存</value>
   </data>
+  <data name="UseWallpaperForLockScreen" xml:space="preserve">
+    <value>メイン モニターの壁紙をロック画面にも使う</value>
+  </data>
+  <data name="UseWallpaperForLockScreenDescription" xml:space="preserve">
+    <value>壁紙を切り替えるたびに、ロック画面も同じ画像にします。オフに戻しても、元のロック画面（Windows スポットライトなど）にはアプリから戻せません。戻すときは、Windows の「設定 &gt; 個人用設定 &gt; ロック画面」で選び直してください。</value>
+  </data>
+  <data name="UseWallpaperForLockScreenConfirmTitle" xml:space="preserve">
+    <value>ロック画面にも壁紙を使う</value>
+  </data>
+  <data name="UseWallpaperForLockScreenConfirmMessage" xml:space="preserve">
+    <value>これからは、壁紙を切り替えるたびにロック画面の画像も変わります。
+
+今のロック画面の画像や Windows スポットライトは置き換わります。この設定をオフに戻しても、アプリからは元に戻せません。戻すときは、Windows の「設定 &gt; 個人用設定 &gt; ロック画面」で選び直してください。
+
+ロック画面にも壁紙を使いますか？</value>
+  </data>
+  <data name="UseWallpaperForLockScreenEnabled" xml:space="preserve">
+    <value>次に壁紙を切り替えたときから、ロック画面にも同じ画像を使います。</value>
+  </data>
+  <data name="UseWallpaperForLockScreenDisabled" xml:space="preserve">
+    <value>ロック画面の画像を変えないようにしました。今のロック画面の画像はそのまま残ります。</value>
+  </data>
+  <data name="OperationSaveLockScreen" xml:space="preserve">
+    <value>ロック画面の設定の保存</value>
+  </data>
 </root>

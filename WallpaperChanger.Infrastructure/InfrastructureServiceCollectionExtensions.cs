@@ -4,6 +4,7 @@ using WallpaperChanger.Core.Interfaces;
 using WallpaperChanger.Infrastructure.DesktopWallpaper;
 using WallpaperChanger.Infrastructure.FileSystem;
 using WallpaperChanger.Infrastructure.History;
+using WallpaperChanger.Infrastructure.LockScreen;
 using WallpaperChanger.Infrastructure.Imaging;
 using WallpaperChanger.Infrastructure.Settings;
 using WallpaperChanger.Infrastructure.Startup;
@@ -48,6 +49,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<ISettingsService, JsonSettingsService>();
         services.AddSingleton<IImageProvider, FileSystemImageProvider>(); // 列挙結果のキャッシュとフォルダの監視を保持する
         services.AddSingleton<IImageDimensionsReader, WicImageDimensionsReader>(); // 調べた画像の大きさを覚えておく
+        services.AddSingleton<ILockScreenService, WindowsLockScreenService>(); // 対応しているかの判定を覚えておく
 
         services.AddTransient<IDisplayDeviceInfoProvider, DisplayConfigDeviceInfoProvider>();
         services.AddTransient<IMonitorService, DesktopWallpaperMonitorService>();

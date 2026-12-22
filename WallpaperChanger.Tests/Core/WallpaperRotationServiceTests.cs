@@ -22,6 +22,7 @@ public sealed class WallpaperRotationServiceTests : IDisposable
     private readonly IWallpaperComposer _composer = Substitute.For<IWallpaperComposer>();
     private readonly InMemoryWallpaperHistoryStore _historyStore = new();
     private readonly FakeImageDimensionsReader _dimensions = new();
+    private readonly ILockScreenService _lockScreen = Substitute.For<ILockScreenService>();
     private readonly InMemorySettingsService _settings;
     private readonly WallpaperRotationService _sut;
 
@@ -77,6 +78,109 @@ public sealed class WallpaperRotationServiceTests : IDisposable
         await _wallpaper.Received(1).SetWallpaperEnabledAsync(true, Arg.Any<CancellationToken>());
         await _wallpaper.Received(1).SetWallpaperAsync("MON1", Images[1], Arg.Any<CancellationToken>());
         await _wallpaper.Received(1).SetWallpaperAsync("MON2", Images[2], Arg.Any<CancellationToken>());
+    }
+
+    // ---- ロック画面 ----
+
+    [Fact]
+    public async Task ロック画面の設定がオフならロック画面を変えない()
+    {
+        _lockScreen.IsSupported.Returns(true);
+
+        await _sut.NextAsync(cancellationToken: TestContext.Current.CancellationToken);
+
+        await _lockScreen.DidNotReceive().SetImageAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ロック画面の設定がオンならメインモニターの壁紙だけをロック画面にも設定する()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        await UseLockScreenAsync();
+        _wallpaper.GetWallpaperAsync("MON1", Arg.Any<CancellationToken>()).Returns(Images[0]);
+        _wallpaper.GetWallpaperAsync("MON2", Arg.Any<CancellationToken>()).Returns(Images[1]);
+
+        await _sut.NextAsync("MON2", ct);
+        await _lockScreen.DidNotReceive().SetImageAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+
+        await _sut.NextAsync("MON1", ct);
+        await _lockScreen.Received(1).SetImageAsync(Images[1], Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task 分割表示ではメインモニターの合成画像をロック画面に設定する()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        await UseLockScreenAsync();
+        await _settings.UpdateAsync(s => s.WithMonitor(s.GetMonitor("MON1").AddTileFolder(0, @"C:\w") with
+        {
+            Layout = WallpaperLayout.Grid2x2,
+        }), ct);
+
+        await _sut.NextAsync("MON1", ct);
+
+        await _lockScreen.Received(1).SetImageAsync(@"C:\composite\grid.jpg", Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ロック画面を変えられない環境ではロック画面を変えない()
+    {
+        await UseLockScreenAsync();
+        _lockScreen.IsSupported.Returns(false);
+
+        await _sut.NextAsync("MON1", TestContext.Current.CancellationToken);
+
+        await _wallpaper.Received(1).SetWallpaperAsync("MON1", Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _lockScreen.DidNotReceive().SetImageAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ロック画面を変えられなくても壁紙の切り替えは成功にする()
+    {
+        await UseLockScreenAsync();
+        _lockScreen.SetImageAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new InvalidOperationException("rejected"));
+
+        WallpaperChangeResult result = await _sut.NextAsync("MON1", TestContext.Current.CancellationToken);
+
+        Assert.True(result.AnyChanged);
+        await _wallpaper.Received(1).SetWallpaperAsync("MON1", Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task 壁紙を隠している間はロック画面を変えず表示に戻すときに変える()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        await UseLockScreenAsync();
+        _wallpaper.GetWallpaperAsync("MON1", Arg.Any<CancellationToken>()).Returns(Images[0]);
+        _wallpaper.GetWallpaperAsync("MON2", Arg.Any<CancellationToken>()).Returns(Images[2]);
+        await _settings.UpdateAsync(s => s with { IsWallpaperHidden = true }, ct);
+        await _sut.SetWallpaperVisibleAsync(false, ct);
+
+        await _sut.NextAsync(cancellationToken: ct);
+        await _lockScreen.DidNotReceive().SetImageAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+
+        await _settings.UpdateAsync(s => s with { IsWallpaperHidden = false }, ct);
+        await _sut.SetWallpaperVisibleAsync(true, ct);
+
+        // 隠している間に選んだメイン モニターの壁紙だけを設定する
+        await _lockScreen.Received(1).SetImageAsync(Images[1], Arg.Any<CancellationToken>());
+        await _lockScreen.Received(1).SetImageAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task 壁紙を表示に戻すとき隠している間に切り替えていなければロック画面を変えない()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        await UseLockScreenAsync();
+        _wallpaper.GetWallpaperAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Images[0]);
+        await _settings.UpdateAsync(s => s with { IsWallpaperHidden = true }, ct);
+        await _sut.SetWallpaperVisibleAsync(false, ct);
+        await _settings.UpdateAsync(s => s with { IsWallpaperHidden = false }, ct);
+
+        await _sut.SetWallpaperVisibleAsync(true, ct);
+
+        await _lockScreen.DidNotReceive().SetImageAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -1283,6 +1387,7 @@ public sealed class WallpaperRotationServiceTests : IDisposable
         _historyStore,
         [new SequentialImageSelector(), new RandomImageSelector()],
         _dimensions,
+        _lockScreen,
         NullLogger<WallpaperRotationService>.Instance);
 
     private void SetupFolder(string folder, string[] images) =>
@@ -1294,6 +1399,12 @@ public sealed class WallpaperRotationServiceTests : IDisposable
     {
         var call = _composer.ReceivedCalls().Single(c => c.GetMethodInfo().Name == nameof(IWallpaperComposer.ComposeAsync));
         return ((WallpaperCompositionRequest)call.GetArguments()[0]!).ImagePaths;
+    }
+
+    private Task UseLockScreenAsync()
+    {
+        _lockScreen.IsSupported.Returns(true);
+        return _settings.UpdateAsync(s => s with { UseWallpaperForLockScreen = true });
     }
 
     private Task UseSingleImageFitAsync(string monitorId, ImageFit? fit) =>

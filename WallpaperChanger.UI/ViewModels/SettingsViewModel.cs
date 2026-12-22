@@ -39,6 +39,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     private readonly ISettingsFileDialogService _settingsFileDialog;
     private readonly IMonitorSettingsInheritor _settingsInheritor;
     private readonly IAppearanceService _appearance;
+    private readonly ILockScreenService _lockScreen;
     private readonly IUiDispatcher _uiDispatcher;
     private readonly ILogger<SettingsViewModel> _logger;
 
@@ -66,6 +67,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         ISettingsFileDialogService settingsFileDialog,
         IMonitorSettingsInheritor settingsInheritor,
         IAppearanceService appearance,
+        ILockScreenService lockScreen,
         IUiDispatcher uiDispatcher,
         ILogger<SettingsViewModel> logger)
     {
@@ -85,6 +87,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         _folderPicker = folderPicker ?? throw new ArgumentNullException(nameof(folderPicker));
         _previewLoader = previewLoader ?? throw new ArgumentNullException(nameof(previewLoader));
         _appearance = appearance ?? throw new ArgumentNullException(nameof(appearance));
+        _lockScreen = lockScreen ?? throw new ArgumentNullException(nameof(lockScreen));
         _uiDispatcher = uiDispatcher ?? throw new ArgumentNullException(nameof(uiDispatcher));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
@@ -443,6 +446,13 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     /// <summary>バッテリーで動作している間は、自動で切り替えないか。</summary>
     [ObservableProperty]
     public partial bool SkipOnBattery { get; set; }
+
+    /// <summary>メイン モニターの壁紙を、ロック画面にも設定するか。</summary>
+    [ObservableProperty]
+    public partial bool UseWallpaperForLockScreen { get; set; }
+
+    /// <summary>ロック画面の画像を変えられるか（ストア版だけ）。変えられないときは設定を出さない。</summary>
+    public bool IsLockScreenSupported => _lockScreen.IsSupported;
 
     // ---- 起動 ----
 
@@ -1216,6 +1226,37 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         c => c with { OnBattery = value },
         value ? Strings.SkipOnBatteryEnabled : Strings.SkipOnBatteryDisabled);
 
+    partial void OnUseWallpaperForLockScreenChanged(bool value)
+    {
+        if (_isLoading)
+        {
+            return;
+        }
+
+        // 元のロック画面はアプリから戻せないため、オンにする前に確かめる
+        if (value && !_messageDialog.Confirm(
+            Strings.UseWallpaperForLockScreenConfirmTitle, Strings.UseWallpaperForLockScreenConfirmMessage))
+        {
+            _isLoading = true;
+            try
+            {
+                UseWallpaperForLockScreen = false;
+            }
+            finally
+            {
+                _isLoading = false;
+            }
+
+            return;
+        }
+
+        _ = ExecuteSafelyAsync(Strings.OperationSaveLockScreen, async () =>
+        {
+            await _settingsService.UpdateAsync(s => s with { UseWallpaperForLockScreen = value });
+            ShowInfo(value ? Strings.UseWallpaperForLockScreenEnabled : Strings.UseWallpaperForLockScreenDisabled);
+        });
+    }
+
     private void UpdateSkipConditions(Func<SkipConditions, SkipConditions> update, string message)
     {
         if (_isLoading)
@@ -1279,6 +1320,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
             IsPaused = _scheduler.IsPaused;
             SkipWhenFullScreen = _settingsService.Current.SkipConditions.WhenFullScreen;
             SkipOnBattery = _settingsService.Current.SkipConditions.OnBattery;
+            UseWallpaperForLockScreen = _settingsService.Current.UseWallpaperForLockScreen;
             SelectedLanguage = LanguageOption.From(_settingsService.Current.Language);
             SelectedTheme = ThemeOption.From(_settingsService.Current.Theme);
         }

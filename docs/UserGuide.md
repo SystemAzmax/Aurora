@@ -109,9 +109,14 @@ Use "Previous wallpaper" and "Next wallpaper" to change the wallpaper of that mo
 | Change every | How often the wallpaper changes. Enter a number and a unit (min or hr), from 1 minute to 24 hours. The default is 30 minutes |
 | Don't change while a full-screen app is running | Waits during full-screen games, videos, and presentations, and changes after they end |
 | Don't change on battery power | Waits while a laptop or other PC is unplugged, and changes after it is plugged in |
+| Also use the main display's wallpaper for the lock screen | Each time the wallpaper changes, the lock screen shows the same image. Off by default |
 | Refresh all wallpapers | Reloads the wallpaper folders and picks new wallpapers for all monitors. Use it after adding images to a folder |
 
 The two waiting options are on by default. Manual changes, such as "Next wallpaper", happen right away even when they are on.
+
+"Also use the main display's wallpaper for the lock screen" is available only in the Microsoft Store version. When it is on, starting with the next wallpaper change, the lock screen shows the wallpaper of the main display (for tiles and other layouts, the combined image). While the wallpaper is hidden, the lock screen doesn't change either.
+
+> **Note**: Turning this on replaces your previous lock screen (an image you chose, or Windows spotlight). Turning it off again doesn't bring it back from this app. To restore it, choose it again in Windows Settings > Personalization > Lock screen.
 
 ### Selection
 

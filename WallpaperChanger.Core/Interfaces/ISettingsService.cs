@@ -40,6 +40,9 @@ public interface ISettingsService
     /// <param name="filePath">読み込むファイル。</param>
     Task<AppSettings> ReadImportFileAsync(string filePath, CancellationToken cancellationToken = default);
 
-    /// <summary><see cref="ReadImportFileAsync"/> で読んだ設定で、今の設定をすべて置き換えて保存する。</summary>
+    /// <summary>
+    /// <see cref="ReadImportFileAsync"/> で読んだ設定で、今の設定をすべて置き換えて保存する。
+    /// ただし、ロック画面にも壁紙を使うかは今の設定のままにする（元のロック画面に戻せないため、オンにするときは利用者に確かめる）。
+    /// </summary>
     Task ImportAsync(AppSettings imported, CancellationToken cancellationToken = default);
 }

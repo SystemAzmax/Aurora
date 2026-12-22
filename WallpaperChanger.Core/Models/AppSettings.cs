@@ -30,6 +30,12 @@ public sealed record AppSettings
     /// <summary>画面のテーマ（外観）。変更はすぐに反映する。</summary>
     public AppTheme Theme { get; init; } = AppTheme.System;
 
+    /// <summary>
+    /// メイン モニターの壁紙を、ロック画面にも設定するか（ストア版だけ）。
+    /// 元のロック画面はアプリからは戻せないため、既定はオフ。
+    /// </summary>
+    public bool UseWallpaperForLockScreen { get; init; }
+
     /// <summary>自動切り替えを見合わせる条件（全画面アプリの実行中・バッテリー駆動中）。</summary>
     public SkipConditions SkipConditions { get; init; } = new();
 
