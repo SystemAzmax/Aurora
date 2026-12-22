@@ -21,12 +21,12 @@ Windows 10 / 11 向けのマルチディスプレイ対応壁紙チェンジャ�
 
 ## 動作環境
 
-- Windows 10 バージョン 1809 以降、または Windows 11（x64）
+- Windows 10 バージョン 1809 以降、または Windows 11（x64・x86・ARM64）
 - WEBP の画像を使うには、Windows の WebP コーデックが必要（Windows 11 は標準搭載。Windows 10 は Microsoft Store の「WebP 画像拡張機能」を入れる）
 
 ## 入手方法
 
-Microsoft Store で配布する準備をしている。それまでは、ソースからビルドして使う（下の「開発者向けの情報」を参照）。
+[Microsoft Store](https://apps.microsoft.com/detail/9PNK3KC7PLXK) から入手できる（無料）。
 
 ## 使い方
 
@@ -64,8 +64,8 @@ Microsoft Store で配布する準備をしている。それまでは、ソー�
 | `WallpaperChanger.Package` (wapproj) | ストア版（MSIX）のパッケージ | `Package.appxmanifest`、パッケージ画像、表示名と説明（日本語・英語） |
 
 - View にコードビハインドは無い。`x:Class` から生成される `InitializeComponent()` は `SettingsWindowService` と `Program` から呼び出す。
-- データの保存先: exe 版は `%LOCALAPPDATA%\WallpaperChanger`、ストア版（パッケージで動くとき）は `%LOCALAPPDATA%\Packages\<パッケージ ファミリ名>\LocalState`（`AppDataLocation`）。パッケージで動くアプリが `%LOCALAPPDATA%` に作るファイルはほかのプロセスから見えず、合成画像を壁紙を描くエクスプローラーが読めないため。以下のパスは exe 版のもの
-- 自動起動: exe 版は HKCU の Run キー、ストア版はマニフェストのスタートアップ タスク（`PackagedStartupRegistrationService`）
+- データの保存先: パッケージなしで動くとき（開発中に `dotnet run` などで動かすとき）は `%LOCALAPPDATA%\WallpaperChanger`、ストア版（パッケージで動くとき）は `%LOCALAPPDATA%\Packages\<パッケージ ファミリ名>\LocalState`（`AppDataLocation`）。パッケージで動くアプリが `%LOCALAPPDATA%` に作るファイルはほかのプロセスから見えず、合成画像を壁紙を描くエクスプローラーが読めないため。以下のパスはパッケージなしで動くときのもの
+- 自動起動: パッケージなしで動くときは HKCU の Run キー、ストア版はマニフェストのスタートアップ タスク（`PackagedStartupRegistrationService`）
 - 設定ファイル: `%LOCALAPPDATA%\WallpaperChanger\settings.json`
 - 履歴ファイル: `%LOCALAPPDATA%\WallpaperChanger\history.json`（モニターごとの「前の壁紙」の履歴と順送りの位置。切り替えのたびに書き込むため、設定ファイルとは分けている）
 - アプリアイコン: `tools/IconGenerator/generate-icons.cs` で図形のみから生成したオリジナル（外部素材なし）。作り直す場合は `dotnet run tools/IconGenerator/generate-icons.cs -- <出力先>` を実行し、`D-combined.ico` を `WallpaperChanger.UI/Resources/AppIcon.ico` に上書きする。
@@ -90,13 +90,6 @@ dotnet test --project WallpaperChanger.Tests -- --filter-not-trait "Category=Int
 
 master への push と pull request のたびに、GitHub Actions（`.github/workflows/ci.yml`）がクリーンな状態から Release でビルドし、統合テストを除いたテストを実行する。
 
-### 配布 (Self-contained)
+### 配布
 
-exe 版:
-
-```powershell
-dotnet publish WallpaperChanger.UI -p:PublishProfile=exe-win-x64
-# => artifacts\publish\win-x64\WallpaperChanger.exe（.NET ランタイム同梱の単一ファイル）
-```
-
-ストア版（MSIX）のパッケージは、Visual Studio で `WallpaperChanger.Package` から作る（[docs/BuildGuide.md](docs/BuildGuide.md) の「ストア版のビルド」）。
+Microsoft Store だけで配布する。ストア版（MSIX）のパッケージは、Visual Studio で `WallpaperChanger.Package` から作る（[docs/BuildGuide.md](docs/BuildGuide.md) の「ストア版のビルド」）。

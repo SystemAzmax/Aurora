@@ -1,6 +1,7 @@
 # ビルド方法
 
-ビルド・実行・テストのコマンドと、exe 版の発行は [README_ja.md](../README_ja.md) の「ビルド・実行・テスト」「配布 (Self-contained)」を参照してください。
+ビルド・実行・テストのコマンドは [README_ja.md](../README_ja.md) の「ビルド・実行・テスト」を参照してください。
+アプリは Microsoft Store だけで配布します（パッケージなしの exe 版は、ストアで配る前の動作確認用だったため、配布しません）。
 ここには、ストア版のビルドと、リリースのときに行う作業をまとめます。
 
 ## ストア版のビルド
@@ -33,9 +34,9 @@ Visual Studio のビルドの仕組みを使うため、`dotnet build` ではビ
    - 「ログフォルダを開く」でログが見える。設定が保存され、再起動しても残る
    - 通知がトーストで出て、通知センターに残る。たとえば、画像の無いフォルダだけを指定したモニターで、
      トレイのメニューから壁紙を変えると、変わらなかった理由が通知される。トーストをクリックすると設定画面が前面に出る
-- exe 版とストア版は、同時には起動できません（多重起動の防止）。試す前に、起動中の exe 版を終了してください。
+- パッケージなしで動かしているアプリ（`dotnet run` などで起動したもの）とストア版は、同時には起動できません（多重起動の防止）。試す前に終了してください。
 - ストア版のデータ（設定・履歴・合成画像・ログ）は、`%LOCALAPPDATA%\Packages\<パッケージ ファミリ名>\LocalState` に保存されます。
-  exe 版の `%LOCALAPPDATA%\WallpaperChanger` とは別のため、exe 版の設定を使うときは「設定の書き出し・読み込み」で移します。
+  パッケージなしで動くときの `%LOCALAPPDATA%\WallpaperChanger` とは別のため、その設定を使うときは「設定の書き出し・読み込み」で移します。
 - 試し終わったら、スタート メニューのアプリを右クリックしてアンインストールできます。
 
 ### 提出するパッケージを作る
@@ -60,7 +61,6 @@ Visual Studio のビルドの仕組みを使うため、`dotnet build` ではビ
 
 - アプリは CPU ごとの発行プロファイル（`WallpaperChanger.UI\Properties\PublishProfiles\win-x86.pubxml`・`win-x64.pubxml`・`win-arm64.pubxml`）で、
   .NET ランタイムを同梱し、単一ファイルにせずに発行したものが入ります。Store には .NET のフレームワーク パッケージが無いためです。
-  exe 版の発行プロファイル（`exe-win-x64.pubxml`）は、ストア版には影響しません。
 - パッケージの表示名と説明は、`WallpaperChanger.Package\Strings\ja-JP\Resources.resw`（日本語）と
   `Strings\en-US\Resources.resw`（英語）にあります。表示名は、ストアで予約したアプリ名と同じにします。
 - 自動起動は、マニフェストのスタートアップ タスク（`windows.startupTask`）で切り替えます。
@@ -74,7 +74,7 @@ Visual Studio のビルドの仕組みを使うため、`dotnet build` ではビ
 | | 読み取る場所 | 書き方の例 |
 | --- | --- | --- |
 | ストア版 | `WallpaperChanger.Package\Package.appxmanifest` の `Identity` の `Version` | `1.1.0.0` |
-| exe 版 | `Directory.Build.props` の `<Version>` | `1.1.0` |
+| パッケージなし（開発中の実行） | `Directory.Build.props` の `<Version>` | `1.1.0` |
 
 - ストアに提出するパッケージは、4 つ目の数字（リビジョン）を 0 にする必要があります。
 - 画面では、4 つ目の数字が 0 のときは省いて `1.1.0` のように表示します。

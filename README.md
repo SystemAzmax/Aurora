@@ -21,12 +21,12 @@ A multi-monitor wallpaper changer for Windows 10 / 11. It runs in the notificati
 
 ## Requirements
 
-- Windows 10 version 1809 or later, or Windows 11 (x64)
+- Windows 10 version 1809 or later, or Windows 11 (x64, x86, or ARM64)
 - WEBP images require the WebP codec for Windows (built into Windows 11; on Windows 10, install "WebP Image Extensions" from the Microsoft Store)
 
 ## Download
 
-The app is being prepared for release on the Microsoft Store. Until then, build it from source (see "For Developers" below).
+Get it for free from the [Microsoft Store](https://apps.microsoft.com/detail/9PNK3KC7PLXK).
 
 ## Getting Started
 
@@ -64,8 +64,8 @@ The app sets wallpapers with the `IDesktopWallpaper` COM API (it does not use `S
 | `WallpaperChanger.Package` (wapproj) | Store (MSIX) package | `Package.appxmanifest`, package images, display name and description (Japanese and English) |
 
 - Views have no code-behind. `InitializeComponent()`, generated from `x:Class`, is called from `SettingsWindowService` and `Program`.
-- Data location: `%LOCALAPPDATA%\WallpaperChanger` for the exe version, and `%LOCALAPPDATA%\Packages\<package family name>\LocalState` for the Store version (when running with a package; `AppDataLocation`). Files that a packaged app creates in `%LOCALAPPDATA%` are not visible to other processes, so Explorer, which draws the wallpaper, could not read the combined images. The paths below are for the exe version.
-- Automatic startup: the HKCU Run key for the exe version, and the startup task in the manifest for the Store version (`PackagedStartupRegistrationService`)
+- Data location: `%LOCALAPPDATA%\WallpaperChanger` when running without a package (during development, for example with `dotnet run`), and `%LOCALAPPDATA%\Packages\<package family name>\LocalState` for the Store version (when running with a package; `AppDataLocation`). Files that a packaged app creates in `%LOCALAPPDATA%` are not visible to other processes, so Explorer, which draws the wallpaper, could not read the combined images. The paths below are for running without a package.
+- Automatic startup: the HKCU Run key when running without a package, and the startup task in the manifest for the Store version (`PackagedStartupRegistrationService`)
 - Settings file: `%LOCALAPPDATA%\WallpaperChanger\settings.json`
 - History file: `%LOCALAPPDATA%\WallpaperChanger\history.json` (the "previous wallpaper" history and the in-order position for each monitor; it is written on every change, so it is kept separate from the settings file)
 - App icon: an original icon generated only from shapes by `tools/IconGenerator/generate-icons.cs` (no external assets). To regenerate it, run `dotnet run tools/IconGenerator/generate-icons.cs -- <output folder>` and copy `D-combined.ico` over `WallpaperChanger.UI/Resources/AppIcon.ico`.
@@ -90,13 +90,6 @@ dotnet test --project WallpaperChanger.Tests -- --filter-not-trait "Category=Int
 
 On every push to master and every pull request, GitHub Actions (`.github/workflows/ci.yml`) builds the solution in Release from a clean state and runs the tests except the integration tests.
 
-### Publish (Self-contained)
+### Distribution
 
-The exe version:
-
-```powershell
-dotnet publish WallpaperChanger.UI -p:PublishProfile=exe-win-x64
-# => artifacts\publish\win-x64\WallpaperChanger.exe (a single file that includes the .NET runtime)
-```
-
-The Store (MSIX) package is created from `WallpaperChanger.Package` in Visual Studio (see "ストア版のビルド" in [docs/BuildGuide.md](docs/BuildGuide.md), in Japanese).
+The app is distributed only on the Microsoft Store. The Store (MSIX) package is created from `WallpaperChanger.Package` in Visual Studio (see "ストア版のビルド" in [docs/BuildGuide.md](docs/BuildGuide.md), in Japanese).

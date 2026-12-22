@@ -198,7 +198,7 @@
 - **内容**: 主モニターの壁紙を変えたときに、同じ画像をロック画面にも設定する。設定で選べるようにする（既定はオフ）。
 - **理由**: 壁紙とロック画面の画像を一緒に変えたい場合がある。
 - **実装の手がかり**:
-  - `Windows.System.UserProfile.LockScreen.SetImageFileAsync`（`StorageFile` を渡す）、または `UserProfilePersonalizationSettings.TrySetLockScreenImageAsync` を使う。パッケージ（ストア版）でないと使えないかは要確認。使えなければストア版だけの機能にし、exe 版では設定を出さない
+  - `Windows.System.UserProfile.LockScreen.SetImageFileAsync`（`StorageFile` を渡す）、または `UserProfilePersonalizationSettings.TrySetLockScreenImageAsync` を使う。パッケージ（ストア版）でないと使えないかは要確認。使えなければ、パッケージなしで動くとき（開発中の実行）は設定を出さない
   - 同じ名前のファイルを続けて設定すると失敗するため、アプリのデータのフォルダに毎回別の名前でコピーしてから設定し、古いものは消す（合成画像の `Composites` と同じく、最新の数枚を残す）
   - 分割表示・表示方法の指定・スパンでは、主モニターに設定した合成画像を使う
   - 利用者が Windows で設定していたロック画面（スポットライトなど）を上書きし、アプリからは元に戻せない。設定画面でそのことを伝える
@@ -257,7 +257,7 @@
   - 2026-11-08 に、パッケージで動くときの保存先と自動起動を切り替え、パッケージのプロジェクト（`WallpaperChanger.Package`）を加えた
     - 保存先: パッケージで動くときは、設定・履歴・合成画像・ログを `ApplicationData.Current.LocalFolder`（LocalState）に保存する（`AppDataLocation`）。パッケージかどうかは `GetCurrentPackageFullName` で調べる
     - 自動起動: パッケージで動くときは、マニフェストのスタートアップ タスク（TaskId `AuroraWallpaperChangerStartup`、既定は無効）を `StartupTask` で切り替える（`PackagedStartupRegistrationService`）。ユーザーが Windows 側で無効にした場合は、Windows の［設定］→［アプリ］→［スタートアップ］で有効にするよう案内する
-    - パッケージ: x86・x64・ARM64 の 3 つを 1 つの `.msixbundle` にする。アプリは CPU ごとの発行プロファイル（`win-x86` / `win-x64` / `win-arm64.pubxml`）で .NET ランタイムを同梱し、単一ファイルにせずに入れる。今までの単一ファイルの発行プロファイルは、exe 版用の `exe-win-x64.pubxml` にした。表示名と説明は日本語と英語（`Strings\ja-JP`、`Strings\en-US` の `Resources.resw`）、発行元の表示名は「あずま屋」
+    - パッケージ: x86・x64・ARM64 の 3 つを 1 つの `.msixbundle` にする。アプリは CPU ごとの発行プロファイル（`win-x86` / `win-x64` / `win-arm64.pubxml`）で .NET ランタイムを同梱し、単一ファイルにせずに入れる。今までの単一ファイルの発行プロファイルは、exe 版用の `exe-win-x64.pubxml` にした（2026-12-23 に、exe 版はストアで配る前の動作確認用で今後は要らないため、削除した）。表示名と説明は日本語と英語（`Strings\ja-JP`、`Strings\en-US` の `Resources.resw`）、発行元の表示名は「あずま屋」
     - パッケージ画像（67 枚）は、アイコンと同じく `tools/IconGenerator/generate-icons.cs` で描く（`--package`）
     - wapproj は `dotnet build` ではビルドできないため、ソリューション プラットフォームが Any CPU のときはビルドしない（CI の `dotnet build Aurora.slnx` は変わらない）
     - ARM64 では、英語の文言のサテライト アセンブリを作る AL.exe がエラーになるため、.NET SDK のコンパイラーで作るようにした（`GenerateSatelliteAssembliesForCore`）
@@ -299,7 +299,7 @@
 - **実装の手がかり**: トーストを出すにはアプリの識別子（AppUserModelID）とスタートメニューのショートカットが必要。MSIX で配ればパッケージの識別子とスタートメニューの項目ができるため、「Microsoft Store（MSIX）で配布する」の後に対応する。
 - **実装**:
   - ストア版（パッケージで動くとき）は、通知をトーストで表示する（`IToastNotificationService` / `ToastNotificationService`。`ToastNotificationManager.CreateToastNotifier()` で、パッケージの識別子を使う）。トレイの通知はすべて `TrayIconService` を通るため、そこでトーストに切り替えた
-  - exe 版は識別子もスタートメニューの項目も無いため、今までどおりバルーン通知にする。トーストの表示に失敗したときも、バルーン通知にする
+  - パッケージなしで動くとき（開発中の実行）は識別子もスタートメニューの項目も無いため、今までどおりバルーン通知にする。トーストの表示に失敗したときも、バルーン通知にする
   - ユーザーが Windows の設定でアプリの通知を止めている場合は、その意向に従い、バルーン通知も出さない（ログに記録する）
   - トーストの内容は、1 行目が見出し（アプリ名）、2 行目が本文。表示言語を `lang` で指定し、漢字を表示言語の字形で出す。トーストにはバルーン通知のような「情報」「エラー」のアイコンの違いは無い
   - クリックしたときの処理は作らない。パッケージのアプリはトーストをクリックすると起動されるため、起動中なら多重起動の防止で設定画面が前面に出て、終了していればアプリが起動する
@@ -320,12 +320,13 @@
   - テストは日本語の文言で確かめるため、すべてのテストの前に表示言語を日本語にする（`DisplayLanguageFixture`。CI の実行環境は英語のため）。すべての文言に英語があり、埋め込む値の番号が日本語とそろっていることもテストで確かめる（`LocalizationTests`）
   - 英語でも収まるよう、4 分割のマスの一覧の幅を広げた（Bottom right が切れていたため）
 
-### ストアで評価とレビューを頼む【低】
+### ストアで評価とレビューを頼む【見送り】
 
+- **状況**: 2026-12-23 に、実装しないことにした。
 - **内容**: しばらく使ってもらったあとに一度だけ、Microsoft Store の評価とレビューのダイアログを表示する。
 - **理由**: ストアの評価の数は、検索での見え方と、入れるかどうかの判断に影響する。
 - **実装の手がかり**:
-  - `Windows.Services.Store.StoreContext.RequestRateAndReviewAppAsync` を使う（Windows 10 1809 以降。対象の最小バージョンと同じ）。ストア版だけで使え、exe 版では何もしない
+  - `Windows.Services.Store.StoreContext.RequestRateAndReviewAppAsync` を使う（Windows 10 1809 以降。対象の最小バージョンと同じ）。ストア版だけで使え、パッケージなしで動くときは何もしない
   - デスクトップ アプリでは、ダイアログの持ち主のウィンドウを `InitializeWithWindow.Initialize` で指定し、UI スレッドで呼ぶ。指定しないと `0x80070578`（ERROR_INVALID_WINDOW_HANDLE）になる。トレイに常駐していて普段はウィンドウが無いため、設定画面を開いたときに表示する
   - 出す条件の例: 初めて起動してから 7 日以上たち、自動の切り替えが何回か行われたあと。一度出したら（評価したかにかかわらず）二度と出さない。初めて起動した日時と、出したかどうかを設定に保存する
   - 開発者のライセンスでは `StoreContext` がエラーになることがある（ストアから入れた版でないと確かめられない）。失敗したらログに記録して、何もしない
