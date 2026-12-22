@@ -112,7 +112,10 @@ public class ApplicationHostedServiceTests
     [Fact]
     public async Task 設定ファイルを読めず既定値で起動した場合は理由を通知する()
     {
-        var settings = new InMemorySettingsService { LoadWarning = "設定ファイルを読み込めなかったため" };
+        var settings = new InMemorySettingsService(new AppSettings { Language = AppLanguage.Japanese })
+        {
+            LoadWarning = "設定ファイルを読み込めなかったため",
+        };
 
         await Create(settings).StartAsync(TestContext.Current.CancellationToken);
 
@@ -270,17 +273,23 @@ public class ApplicationHostedServiceTests
     private ApplicationHostedService Create(AppSettings settings) => Create(new InMemorySettingsService(
         settings.Language == AppLanguage.System ? settings with { Language = AppLanguage.Japanese } : settings));
 
-    private ApplicationHostedService Create(InMemorySettingsService settings) => new(
-        settings,
-        _scheduler,
-        _tray,
-        _settingsWindow,
-        _startup,
-        _watcher,
-        _activation,
-        _appearance,
-        _hotkey,
-        new InlineUiDispatcher(),
-        _time,
-        NullLogger<ApplicationHostedService>.Instance);
+    private ApplicationHostedService Create(InMemorySettingsService settings)
+    {
+        // 設定を直接渡すテストでも、同じ理由で表示言語は日本語にしておく（それ以外では起動処理がほかのテストの文言を変える）
+        Assert.Equal(AppLanguage.Japanese, settings.Current.Language);
+
+        return new(
+            settings,
+            _scheduler,
+            _tray,
+            _settingsWindow,
+            _startup,
+            _watcher,
+            _activation,
+            _appearance,
+            _hotkey,
+            new InlineUiDispatcher(),
+            _time,
+            NullLogger<ApplicationHostedService>.Instance);
+    }
 }
