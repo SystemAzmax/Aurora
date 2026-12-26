@@ -591,13 +591,17 @@
                 <Border Style="{StaticResource CardStyle}">
                     <StackPanel>
                         <TextBlock Text="{x:Static res:Strings.AppInfoTitle}" Style="{StaticResource SectionTitleStyle}" />
-                        <!-- 3 つのボタンの幅をそろえる（UniformGrid は一番広いボタンに合わせてすべてのセルを同じ幅にする） -->
+                        <!-- 3 つのボタンの幅をそろえる（UniformGrid は一番広いボタンに合わせてすべてのセルを同じ幅にする）。
+                             ボタンは既定で左寄せになり、セルの幅まで広がらないため、Stretch を指定する -->
                         <UniformGrid Rows="1" HorizontalAlignment="Left">
                             <Button Content="{x:Static res:Strings.About}" Tag="&#xE946;" Style="{StaticResource IconButtonStyle}"
+                                    HorizontalAlignment="Stretch"
                                     ToolTip="{x:Static res:Strings.AboutToolTip}" Command="{Binding ShowAboutCommand}" />
                             <Button Content="{x:Static res:Strings.ThirdPartyNotices}" Tag="&#xE8A5;" Style="{StaticResource IconButtonStyle}"
+                                    HorizontalAlignment="Stretch"
                                     ToolTip="{x:Static res:Strings.ThirdPartyNoticesToolTip}" Command="{Binding ShowThirdPartyNoticesCommand}" />
                             <Button Content="{x:Static res:Strings.UserGuide}" Tag="&#xE897;" Style="{StaticResource IconButtonStyle}"
+                                    HorizontalAlignment="Stretch"
                                     ToolTip="{x:Static res:Strings.UserGuideToolTip}" Command="{Binding ShowUserGuideCommand}" />
                         </UniformGrid>
                     </StackPanel>

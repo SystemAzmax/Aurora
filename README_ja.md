@@ -66,7 +66,7 @@ Windows 10 / 11 向けのマルチディスプレイ対応壁紙チェンジャ�
 
 - View にコードビハインドは無い。`x:Class` から生成される `InitializeComponent()` は `SettingsWindowService` と `Program` から呼び出す。
 - データの保存先: パッケージなしで動くとき（開発中に `dotnet run` などで動かすとき）は `%LOCALAPPDATA%\WallpaperChanger`、ストア版（パッケージで動くとき）は `%LOCALAPPDATA%\Packages\<パッケージ ファミリ名>\LocalState`（`AppDataLocation`）。パッケージで動くアプリが `%LOCALAPPDATA%` に作るファイルはほかのプロセスから見えず、合成画像を壁紙を描くエクスプローラーが読めないため。以下のパスはパッケージなしで動くときのもの
-- 自動起動: パッケージなしで動くときは HKCU の Run キー、ストア版はマニフェストのスタートアップ タスク（`PackagedStartupRegistrationService`）
+- 自動起動: マニフェストのスタートアップ タスク（`PackagedStartupRegistrationService`）。パッケージなしで動くときは有効にできない
 - 設定ファイル: `%LOCALAPPDATA%\WallpaperChanger\settings.json`
 - 履歴ファイル: `%LOCALAPPDATA%\WallpaperChanger\history.json`（モニターごとの「前の壁紙」の履歴と順送りの位置。切り替えのたびに書き込むため、設定ファイルとは分けている）
 - アプリアイコン: `tools/IconGenerator/generate-icons.cs` で図形のみから生成したオリジナル（外部素材なし）。作り直す場合は `dotnet run tools/IconGenerator/generate-icons.cs -- <出力先>` を実行し、`D-combined.ico` を `WallpaperChanger.UI/Resources/AppIcon.ico` に上書きする。
@@ -75,7 +75,7 @@ Windows 10 / 11 向けのマルチディスプレイ対応壁紙チェンジャ�
 - 自動切り替えを見合わせる条件: 全画面表示のアプリ（`SHQueryUserNotificationState`）やバッテリー駆動（`GetSystemPowerStatus`）の間は、定期実行の切り替えを待ち、当てはまらなくなったら切り替える（`AppSettings.SkipConditions`、既定で両方有効）。手動の切り替えは止めない。
 - ロック画面: 「メイン モニターの壁紙をロック画面にも使う」（`AppSettings.UseWallpaperForLockScreen`、既定はオフ）をオンにすると、メイン モニターに設定した画像（合成画像を含む）を `UserProfilePersonalizationSettings.TrySetLockScreenImageAsync` でロック画面にも設定する（`WindowsLockScreenService`）。同じ名前のファイルを続けて設定すると失敗するため、アプリのデータのフォルダ（`LockScreen`）に毎回別名でコピーし、最新 3 枚を残す。JPEG・PNG・BMP 以外は JPEG に変換する。ストア版だけで使い、パッケージなしで動くときは設定を出さない。元のロック画面はアプリから戻せないため、オンにするときに確かめ、設定の読み込みではこの設定を引き継がない。
 - 表示言語とテーマ: 表示言語は日本語と英語で、既定は Windows の設定に合わせる（Windows の表示言語が日本語なら日本語、それ以外は英語）。テーマは WPF の `Application.ThemeMode`（Fluent）で切り替え、すぐに反映する（`AppearanceService`）。文言は `WallpaperChanger.UI/Resources/Strings.resx`（日本語）と `Strings.en.resx`（英語）にあり、ビルド時に生成される `Strings` クラスから参照する（XAML は `{x:Static res:Strings.Xxx}`）。文言を足すときは両方のファイルに同じキーで書く（英語が無い・埋め込む値の番号が違う場合はテストが失敗する）。Infrastructure で作る画面向けの文言は `WallpaperChanger.Infrastructure/Resources/Strings.resx` にある。言語の変更はアプリの再起動後に反映し（設定画面の「今すぐ再起動」は `--restart` を付けて起動し直し、新しいプロセスは前のプロセスの終了を待つ）、ログは常に日本語で書く。
-- アプリの情報: 設定画面の最後の「アプリの情報」に「このアプリについて」（アプリ名・バージョン・著作権表記。パッケージありで動いているときは「ストア版」、なしのときは「exe 版」）と「ライセンス情報」（`ThirdPartyNotices.txt` を既定のアプリで開く）と「使い方」（表示言語の使い方ガイドを既定のブラウザーで開く。URL は `AppInfoProvider` にある）を置く。表示は、Microsoft Store で配るアプリで共通の決まり（StoreReleaseKit）に従う。アプリ名・バージョン・著作権表記は `Directory.Build.props`、ライセンス表示の作り直しとバージョンの上げ方は [docs/BuildGuide.md](docs/BuildGuide.md)、プライバシーポリシーは [docs/PrivacyPolicy.md](docs/PrivacyPolicy.md)。
+- アプリの情報: 設定画面の最後の「アプリの情報」に「このアプリについて」（アプリ名・バージョン・著作権表記）と「ライセンス情報」（`ThirdPartyNotices.txt` を既定のアプリで開く）と「使い方」（表示言語の使い方ガイドを既定のブラウザーで開く。URL は `AppInfoProvider` にある）を置く。表示は、Microsoft Store で配るアプリで共通の決まり（StoreReleaseKit）に従う。アプリ名・バージョン・著作権表記は `Directory.Build.props`、ライセンス表示の作り直しとバージョンの上げ方は [docs/BuildGuide.md](docs/BuildGuide.md)、プライバシーポリシーは [docs/PrivacyPolicy.md](docs/PrivacyPolicy.md)。
 - 1 枚表示の表示方法: 既定（`MonitorSettings.SingleImageFit` が null）では画像をそのまま設定し、Windows の「調整方法」で表示させる。Windows の調整方法は全モニター共通のため、モニターごとに「画面を埋める」「全体を表示」「引き伸ばす」「中央に表示」を選んだ場合は、分割表示と同じ `WicWallpaperComposer` でモニター解像度の画像を作って設定する（余白は黒）。
 - README は英語版の `README.md` と日本語版の `README_ja.md` に分けている。内容を変えるときは両方を直す。
 - 利用者向けの使い方ガイドも、英語版の `docs/UserGuide.md` と日本語版の `docs/UserGuide_ja.md` に分けている。画面の文言をそのまま使っているため、ガイドに書いた文言や動きを変えたときは両方を直す。Partner Center の「Web サイト」には `docs/UserGuide.md` の URL を登録する。設定画面の「使い方」が開くため、ガイドのファイルの名前と場所は変えない。

@@ -20,9 +20,6 @@
     <value>ディスプレイ {0}</value>
     <comment>{0}: モニターの番号</comment>
   </data>
-  <data name="ExecutablePathUnavailable" xml:space="preserve">
-    <value>実行ファイルのパスを取得できません。</value>
-  </data>
   <data name="ImageFileTooLarge" xml:space="preserve">
     <value>画像のファイルサイズが上限 ({0:N0} バイト) を超えるため読み込みません: {1}</value>
     <comment>{0}: 上限のバイト数、{1}: 画像のパス</comment>
@@ -44,9 +41,6 @@
   </data>
   <data name="StartupDisabledByUser" xml:space="preserve">
     <value>Windows の設定で自動起動が無効にされているため、アプリからは有効にできません。Windows の［設定］→［アプリ］→［スタートアップ］で、オーロラ壁紙チェンジャーをオンにしてください。</value>
-  </data>
-  <data name="StartupFromTemporaryFolder" xml:space="preserve">
-    <value>一時フォルダから実行しているため、自動起動を登録できません。zip ファイルから直接実行している場合は、任意のフォルダに展開してから設定してください。</value>
   </data>
   <data name="StartupTaskUnavailableFormat" xml:space="preserve">
     <value>自動起動の設定を取得できませんでした。（{0}）</value>

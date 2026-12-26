@@ -6,30 +6,29 @@ namespace WallpaperChanger.Tests.UI;
 
 /// <summary>
 /// <see cref="AppInfoProvider"/> のテスト。
-/// テストはパッケージなしで実行されるため、exe 版と同じ動きになることを検証します（StoreReleaseKit のひな形のテストをもとにしている）。
+/// テストはパッケージなしで実行されるため、パッケージなしのときの動きを検証します（StoreReleaseKit のひな形のテストをもとにしている）。
 /// </summary>
 public class AppInfoProviderTests
 {
     /// <summary>
     /// パッケージなしで実行した場合は、例外にならず、
-    /// アセンブリのバージョンと exe 版であることを返すことを検証します。
+    /// アセンブリのバージョンを返すことを検証します。
     /// </summary>
     [Fact]
     public void GetVersion_パッケージなしで実行した場合_アセンブリのバージョンを返す()
     {
         // Act
-        var (version, isPackaged) = AppInfoProvider.GetVersion();
+        var version = AppInfoProvider.GetVersion();
 
         // Assert
-        Assert.False(isPackaged);
         Assert.Equal(typeof(AppInfoProvider).Assembly.GetName().Version, version);
     }
 
     /// <summary>
-    /// 本文に、表示言語（テストでは日本語）のアプリ名と、csproj で設定した著作権表記が入ることを検証します。
+    /// 本文が、表示言語（テストでは日本語）のアプリ名、バージョン、著作権表記だけになることを検証します。
     /// </summary>
     [Fact]
-    public void CreateAboutMessage_パッケージなしで実行した場合_exe版としてアプリ名と著作権表記を含む()
+    public void CreateAboutMessage_パッケージなしで実行した場合_アプリ名とバージョンと著作権表記を表示する()
     {
         // Arrange
         var copyright = typeof(AppInfoProvider).Assembly
@@ -40,9 +39,7 @@ public class AppInfoProviderTests
 
         // Assert
         Assert.Equal("© 2026 SystemAzmax", copyright);
-        Assert.StartsWith("オーロラ壁紙チェンジャー\nバージョン 1.2.0", message, StringComparison.Ordinal);
-        Assert.Contains("（exe 版）", message, StringComparison.Ordinal);
-        Assert.EndsWith($"\n\n{copyright}", message, StringComparison.Ordinal);
+        Assert.Equal($"オーロラ壁紙チェンジャー\nバージョン 1.2.0\n\n{copyright}", message);
     }
 
     /// <summary>

@@ -14,7 +14,6 @@ public class ApplicationHostedServiceTests
     private readonly IWallpaperScheduler _scheduler = Substitute.For<IWallpaperScheduler>();
     private readonly ITrayIconService _tray = Substitute.For<ITrayIconService>();
     private readonly ISettingsWindowService _settingsWindow = Substitute.For<ISettingsWindowService>();
-    private readonly IStartupRegistrationService _startup = Substitute.For<IStartupRegistrationService>();
     private readonly IMonitorConfigurationWatcher _watcher = Substitute.For<IMonitorConfigurationWatcher>();
     private readonly IActivationRequestListener _activation = Substitute.For<IActivationRequestListener>();
     private readonly IAppearanceService _appearance = Substitute.For<IAppearanceService>();
@@ -88,25 +87,6 @@ public class ApplicationHostedServiceTests
         await StartAsync(new AppSettings());
 
         await _scheduler.DidNotReceive().HideWallpaperAsync(Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task 起動時に自動起動の登録パスを更新する()
-    {
-        await StartAsync(new AppSettings());
-
-        _startup.Received(1).UpdateRegisteredPathIfNeeded();
-    }
-
-    [Fact]
-    public async Task 自動起動の登録パスを更新できなくても起動を続ける()
-    {
-        _startup.UpdateRegisteredPathIfNeeded().Returns(_ => throw new UnauthorizedAccessException());
-
-        await StartAsync(new AppSettings());
-
-        _tray.Received(1).Show();
-        _scheduler.Received(1).Start();
     }
 
     [Fact]
@@ -283,7 +263,6 @@ public class ApplicationHostedServiceTests
             _scheduler,
             _tray,
             _settingsWindow,
-            _startup,
             _watcher,
             _activation,
             _appearance,

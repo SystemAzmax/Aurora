@@ -15,14 +15,6 @@
   <data name="About" xml:space="preserve">
     <value>このアプリについて</value>
   </data>
-  <data name="AboutExeEdition" xml:space="preserve">
-    <value>exe 版</value>
-    <comment>パッケージなしで動いている版</comment>
-  </data>
-  <data name="AboutStoreEdition" xml:space="preserve">
-    <value>ストア版</value>
-    <comment>Microsoft Store からインストールした版（パッケージあり）</comment>
-  </data>
   <data name="AboutTitleFormat" xml:space="preserve">
     <value>{0} について</value>
     <comment>{0}: アプリ名</comment>
@@ -31,8 +23,8 @@
     <value>アプリのバージョンなどを表示します。</value>
   </data>
   <data name="AboutVersionLineFormat" xml:space="preserve">
-    <value>バージョン {0}（{1}）</value>
-    <comment>{0}: バージョン、{1}: 版の種類</comment>
+    <value>バージョン {0}</value>
+    <comment>{0}: バージョン</comment>
   </data>
   <data name="Add" xml:space="preserve">
     <value>追加</value>

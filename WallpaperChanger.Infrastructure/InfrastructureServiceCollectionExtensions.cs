@@ -33,7 +33,6 @@ public static class InfrastructureServiceCollectionExtensions
         }
 
         services.AddOptions<HistoryStorageOptions>();
-        services.AddOptions<StartupRegistrationOptions>();
         services.AddOptions<ImageSourceLimits>();
         services.AddOptions<DesktopWallpaperOptions>();
         services.AddOptions<ImageProviderOptions>();
@@ -56,17 +55,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddTransient<IDisplayChangeNotifier, SystemEventsDisplayChangeNotifier>();
         services.AddTransient<IWallpaperService, DesktopWallpaperService>();
         services.AddTransient<IWallpaperComposer, WicWallpaperComposer>();
-
-        // パッケージ（MSIX）で動くときは Run キーへの書き込みが振り替えられるため、スタートアップ タスクを使う
-        if (AppDataLocation.IsPackaged)
-        {
-            services.AddTransient<IStartupRegistrationService, PackagedStartupRegistrationService>();
-        }
-        else
-        {
-            services.AddTransient<IStartupRegistrationService, RegistryStartupRegistrationService>();
-        }
-
+        services.AddTransient<IStartupRegistrationService, PackagedStartupRegistrationService>();
         services.AddTransient<IWallpaperHistoryStore, JsonWallpaperHistoryStore>();
         services.AddTransient<ISystemStateProvider, WindowsSystemStateProvider>();
 

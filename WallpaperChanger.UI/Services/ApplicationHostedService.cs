@@ -1,6 +1,4 @@
-﻿using System.IO;
-using System.Security;
-using Microsoft.Extensions.Hosting;
+﻿using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using WallpaperChanger.Core.Interfaces;
 using WallpaperChanger.Core.Models;
@@ -10,7 +8,7 @@ namespace WallpaperChanger.UI.Services;
 
 /// <summary>
 /// アプリケーションの起動・終了手順をまとめる。
-/// 起動: 設定読み込み → 表示言語とテーマの反映 → 自動起動の登録パス更新 → ショートカットキーの登録 → トレイ表示（設定ファイルを読めなかった場合は通知）
+/// 起動: 設定読み込み → 表示言語とテーマの反映 → ショートカットキーの登録 → トレイ表示（設定ファイルを読めなかった場合は通知）
 ///       → 壁紙を隠したまま終了していれば、隠し直す
 ///       → 自動切り替え・モニター構成の監視開始（フォルダ未登録なら設定画面を表示）
 ///       → 2 つ目に起動されたときの要求の受け付け開始（設定画面を前面に出す）
@@ -25,7 +23,6 @@ internal sealed partial class ApplicationHostedService(
     IWallpaperScheduler scheduler,
     ITrayIconService trayIconService,
     ISettingsWindowService settingsWindowService,
-    IStartupRegistrationService startupRegistration,
     IMonitorConfigurationWatcher monitorWatcher,
     IActivationRequestListener activationRequestListener,
     IAppearanceService appearanceService,
@@ -44,7 +41,6 @@ internal sealed partial class ApplicationHostedService(
     private readonly IWallpaperScheduler _scheduler = scheduler ?? throw new ArgumentNullException(nameof(scheduler));
     private readonly ITrayIconService _trayIconService = trayIconService ?? throw new ArgumentNullException(nameof(trayIconService));
     private readonly ISettingsWindowService _settingsWindowService = settingsWindowService ?? throw new ArgumentNullException(nameof(settingsWindowService));
-    private readonly IStartupRegistrationService _startupRegistration = startupRegistration ?? throw new ArgumentNullException(nameof(startupRegistration));
     private readonly IMonitorConfigurationWatcher _monitorWatcher = monitorWatcher ?? throw new ArgumentNullException(nameof(monitorWatcher));
     private readonly IActivationRequestListener _activationRequestListener = activationRequestListener ?? throw new ArgumentNullException(nameof(activationRequestListener));
     private readonly IAppearanceService _appearanceService = appearanceService ?? throw new ArgumentNullException(nameof(appearanceService));
@@ -67,7 +63,6 @@ internal sealed partial class ApplicationHostedService(
 
         // 画面（トレイのメニューなど）を作る前に、設定の言語にする
         Localizer.Apply(_settingsService.Current.Language);
-        UpdateStartupRegistration();
         await _uiDispatcher.InvokeAsync(() =>
         {
             _appearanceService.ApplyTheme(_settingsService.Current.Theme);
@@ -235,20 +230,6 @@ internal sealed partial class ApplicationHostedService(
         }
     }
 
-    /// <summary>アプリを移動・更新した後も自動起動が働くよう、登録済みのパスを現在の実行ファイルに合わせる。</summary>
-    private void UpdateStartupRegistration()
-    {
-        try
-        {
-            _startupRegistration.UpdateRegisteredPathIfNeeded();
-        }
-        catch (Exception ex) when (ex is UnauthorizedAccessException or SecurityException or IOException)
-        {
-            // 自動起動の補助処理のため、失敗してもアプリの起動は続ける
-            LogStartupRegistrationUpdateFailed(ex);
-        }
-    }
-
     [LoggerMessage(Level = LogLevel.Information, Message = "オーロラ壁紙チェンジャーを起動しました")]
     private partial void LogStarted();
 
@@ -260,9 +241,6 @@ internal sealed partial class ApplicationHostedService(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "モニター構成の監視を始めました（{Attempt} 回目で成功）")]
     private partial void LogMonitorWatcherStarted(int attempt);
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "自動起動の登録パスを更新できませんでした")]
-    private partial void LogStartupRegistrationUpdateFailed(Exception exception);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "2 つ目の起動に合わせて設定画面を表示できませんでした")]
     private partial void LogActivationFailed(Exception exception);

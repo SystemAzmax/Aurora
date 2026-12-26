@@ -146,6 +146,38 @@ public sealed class BindingErrorTests
     });
 
     [Fact]
+    public Task アプリの情報の3つのボタンは同じ幅になる() => WpfTestApplication.RunAsync(async () =>
+    {
+        using SettingsViewModel viewModel = CreateSettingsViewModel();
+
+        var window = new SettingsWindow();
+        window.InitializeComponent();
+        window.WindowStartupLocation = WindowStartupLocation.Manual;
+        window.Left = -32000;
+        window.Top = -32000;
+        window.ShowActivated = false;
+        window.DataContext = viewModel;
+        window.Show();
+        try
+        {
+            await WpfTestApplication.FlushAsync();
+
+            double[] widths = [.. FindDescendants<System.Windows.Controls.Button>(window)
+                .Where(b => ReferenceEquals(b.Command, viewModel.ShowAboutCommand)
+                    || ReferenceEquals(b.Command, viewModel.ShowThirdPartyNoticesCommand)
+                    || ReferenceEquals(b.Command, viewModel.ShowUserGuideCommand))
+                .Select(b => b.ActualWidth)];
+
+            Assert.Equal(3, widths.Length);
+            Assert.All(widths, w => Assert.Equal(widths.Max(), w, tolerance: 1.0)); // 画素への丸めの差は許す
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    [Fact]
     public Task モニター番号ウィンドウにバインディングエラーが無い() => WpfTestApplication.RunAsync(async () =>
     {
         using var collector = BindingErrorCollector.Start();
@@ -162,6 +194,24 @@ public sealed class BindingErrorTests
 
         Assert.Empty(collector.Errors);
     });
+
+    private static IEnumerable<T> FindDescendants<T>(DependencyObject parent)
+        where T : DependencyObject
+    {
+        for (int i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            DependencyObject child = System.Windows.Media.VisualTreeHelper.GetChild(parent, i);
+            if (child is T match)
+            {
+                yield return match;
+            }
+
+            foreach (T descendant in FindDescendants<T>(child))
+            {
+                yield return descendant;
+            }
+        }
+    }
 
     /// <summary>子メニューを開いて項目を作らせ、子を持たない項目（画像の項目）を集める。</summary>
     private static async Task OpenSubmenuAsync(System.Windows.Controls.MenuItem item, List<System.Windows.Controls.MenuItem> leaves)

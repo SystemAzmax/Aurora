@@ -615,8 +615,7 @@ public sealed class SettingsViewModelTests : IDisposable
 
         _messageDialog.Received(1).ShowMessage(
             "オーロラ壁紙チェンジャー について",
-            Arg.Is<string>(m => m.StartsWith("オーロラ壁紙チェンジャー\nバージョン 1.2.0（exe 版）", StringComparison.Ordinal)
-                && m.EndsWith("\n\n© 2026 SystemAzmax", StringComparison.Ordinal)));
+            "オーロラ壁紙チェンジャー\nバージョン 1.2.0\n\n© 2026 SystemAzmax");
     }
 
     [Fact]
@@ -1333,17 +1332,17 @@ public sealed class SettingsViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task 一時フォルダからの実行で自動起動を登録できない場合は理由を表示する()
+    public async Task Windowsの設定で無効にされていて自動起動を有効にできない場合は理由を表示する()
     {
         await _sut.InitializeCommand.ExecuteAsync(null);
-        _startup.When(s => s.Enable()).Do(_ => throw new InvalidOperationException("一時フォルダから実行しているため"));
+        _startup.When(s => s.Enable()).Do(_ => throw new InvalidOperationException("Windows の設定で無効にされています"));
         _startup.IsEnabled().Returns(false);
 
         _sut.StartWithWindows = true;
 
         Assert.False(_sut.StartWithWindows);
         Assert.True(_sut.IsStatusError);
-        Assert.Contains("一時フォルダから実行しているため", _sut.StatusMessage, StringComparison.Ordinal);
+        Assert.Contains("Windows の設定で無効にされています", _sut.StatusMessage, StringComparison.Ordinal);
     }
 
     [Fact]

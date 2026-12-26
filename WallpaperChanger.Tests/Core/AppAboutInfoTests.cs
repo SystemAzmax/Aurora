@@ -31,55 +31,54 @@ public class AppAboutInfoTests
     }
 
     /// <summary>
-    /// ストア版の本文に、アプリ名・バージョン・版の種類・著作権表記が入ることを検証します。
+    /// 本文に、アプリ名・バージョン・著作権表記が入ることを検証します。
     /// </summary>
     [Fact]
-    public void CreateMessage_ストア版の場合_バージョンと著作権表記を含む()
+    public void CreateMessage_著作権表記がある場合_バージョンと著作権表記を含む()
     {
         // Act
         var message = AppAboutInfo.CreateMessage(
             "AppRoulette",
             new Version(1, 2, 3, 0),
-            isPackaged: true,
-            copyright: "© 2026 azmax");
+            copyright: "© 2026 azmax",
+            "バージョン {0}");
 
         // Assert
-        Assert.Equal("AppRoulette\nバージョン 1.2.3（ストア版）\n\n© 2026 azmax", message);
+        Assert.Equal("AppRoulette\nバージョン 1.2.3\n\n© 2026 azmax", message);
     }
 
     /// <summary>
-    /// exe 版で著作権表記が無い場合は、版の種類を exe 版とし、著作権表記の行を出さないことを検証します。
+    /// 著作権表記が無い場合は、著作権表記の行を出さないことを検証します。
     /// </summary>
     [Fact]
-    public void CreateMessage_exe版で著作権表記が無い場合_著作権表記の行を出さない()
+    public void CreateMessage_著作権表記が無い場合_著作権表記の行を出さない()
     {
         // Act
         var message = AppAboutInfo.CreateMessage(
             "AppRoulette",
             new Version(1, 0, 0, 0),
-            isPackaged: false,
-            copyright: null);
+            copyright: null,
+            "バージョン {0}");
 
         // Assert
-        Assert.Equal("AppRoulette\nバージョン 1.0.0（exe 版）", message);
+        Assert.Equal("AppRoulette\nバージョン 1.0.0", message);
     }
 
     /// <summary>
-    /// 文言を指定した場合は、その文言でバージョンの行と版の種類を作ることを検証します（英語の表示）。
+    /// 英語の書式を渡した場合は、その書式でバージョンの行を作ることを検証します（英語の表示）。
     /// </summary>
     [Fact]
-    public void CreateMessage_文言を指定した場合_その文言で作る()
+    public void CreateMessage_英語の書式の場合_その書式で作る()
     {
         // Act
         var message = AppAboutInfo.CreateMessage(
             "Aurora Wallpaper Changer",
             new Version(1, 0, 0, 0),
-            isPackaged: true,
             copyright: "© 2026 SystemAzmax",
-            new AppAboutInfo.Texts("Version {0} ({1})", "Store version", "exe version"));
+            "Version {0}");
 
         // Assert
-        Assert.Equal("Aurora Wallpaper Changer\nVersion 1.0.0 (Store version)\n\n© 2026 SystemAzmax", message);
+        Assert.Equal("Aurora Wallpaper Changer\nVersion 1.0.0\n\n© 2026 SystemAzmax", message);
     }
 
     /// <summary>

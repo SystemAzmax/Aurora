@@ -7,12 +7,13 @@ using WallpaperChanger.Infrastructure.Resources;
 namespace WallpaperChanger.Infrastructure.Startup;
 
 /// <summary>
-/// パッケージ（MSIX）で動くときに、マニフェストのスタートアップ タスク（windows.startupTask）で自動起動を切り替える。
+/// マニフェストのスタートアップ タスク（windows.startupTask）で自動起動を切り替える。
 /// </summary>
 /// <remarks>
 /// パッケージで動くアプリの HKCU への書き込みはパッケージ専用の場所に振り替えられるため、Run キーでは自動起動できない。
 /// ユーザーがタスク マネージャーや Windows の設定で無効にした場合（<see cref="StartupTaskState.DisabledByUser"/>）は、
 /// アプリからは有効に戻せないため、Windows の設定で有効にするよう案内する。
+/// パッケージなしで動くとき（開発中の実行）はスタートアップ タスクが無いため、無効として扱い、有効にはできない。
 /// </remarks>
 internal sealed partial class PackagedStartupRegistrationService(ILogger<PackagedStartupRegistrationService> logger)
     : IStartupRegistrationService
@@ -23,7 +24,8 @@ internal sealed partial class PackagedStartupRegistrationService(ILogger<Package
     private readonly ILogger<PackagedStartupRegistrationService> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
     public bool IsEnabled() =>
-        GetTask().State is StartupTaskState.Enabled or StartupTaskState.EnabledByPolicy;
+        AppDataLocation.IsPackaged
+        && GetTask().State is StartupTaskState.Enabled or StartupTaskState.EnabledByPolicy;
 
     public void Enable()
     {
@@ -55,9 +57,6 @@ internal sealed partial class PackagedStartupRegistrationService(ILogger<Package
 
         LogDisabled();
     }
-
-    /// <summary>スタートアップ タスクは実行ファイルの場所をパッケージが管理するため、登録し直すことはない。</summary>
-    public bool UpdateRegisteredPathIfNeeded() => false;
 
     private static StartupTask GetTask()
     {

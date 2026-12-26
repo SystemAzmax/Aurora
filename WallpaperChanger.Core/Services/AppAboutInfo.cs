@@ -7,7 +7,7 @@ namespace WallpaperChanger.Core.Services;
 /// </summary>
 /// <remarks>
 /// StoreReleaseKit のひな形をもとにしている。このアプリは英語でも表示するため、
-/// 版の種類などの文言を <see cref="Texts"/> で差し替えられるようにした（既定は日本語）。
+/// バージョンの行の書式を渡せるようにした。配布はストア版だけのため、ひな形にある版の種類は表示しない。
 /// </remarks>
 public static class AppAboutInfo
 {
@@ -52,55 +52,25 @@ public static class AppAboutInfo
     }
 
     /// <summary>
-    /// 「このアプリについて」の本文を、日本語で作成します。
+    /// 「このアプリについて」の本文を作成します。
     /// </summary>
     /// <param name="productName">アプリ名。</param>
     /// <param name="version">アプリのバージョン。</param>
-    /// <param name="isPackaged">ストア版（パッケージあり）の場合は <c>true</c>、exe 版の場合は <c>false</c>。</param>
     /// <param name="copyright">著作権表記。無い場合は null。</param>
+    /// <param name="versionLineFormat">表示言語のバージョンの行の書式。{0} にバージョンが入る。</param>
     /// <returns>アプリ名・バージョン・著作権表記を含む本文。</returns>
     public static string CreateMessage(
         string productName,
         Version version,
-        bool isPackaged,
-        string? copyright) =>
-        CreateMessage(productName, version, isPackaged, copyright, Texts.Japanese);
-
-    /// <summary>
-    /// 「このアプリについて」の本文を、指定の文言で作成します。
-    /// </summary>
-    /// <param name="productName">アプリ名。</param>
-    /// <param name="version">アプリのバージョン。</param>
-    /// <param name="isPackaged">ストア版（パッケージあり）の場合は <c>true</c>、exe 版の場合は <c>false</c>。</param>
-    /// <param name="copyright">著作権表記。無い場合は null。</param>
-    /// <param name="texts">バージョンの行と版の種類の文言。</param>
-    /// <returns>アプリ名・バージョン・著作権表記を含む本文。</returns>
-    public static string CreateMessage(
-        string productName,
-        Version version,
-        bool isPackaged,
         string? copyright,
-        Texts texts)
+        string versionLineFormat)
     {
-        ArgumentNullException.ThrowIfNull(texts);
+        ArgumentException.ThrowIfNullOrWhiteSpace(versionLineFormat);
 
-        var edition = isPackaged ? texts.StoreEdition : texts.ExeEdition;
-        var versionLine = string.Format(CultureInfo.InvariantCulture, texts.VersionLineFormat, FormatVersion(version), edition);
+        var versionLine = string.Format(CultureInfo.InvariantCulture, versionLineFormat, FormatVersion(version));
         var message = $"{productName}\n{versionLine}";
         return string.IsNullOrWhiteSpace(copyright)
             ? message
             : $"{message}\n\n{copyright}";
-    }
-
-    /// <summary>
-    /// 本文のうち、言語によって変わる文言。
-    /// </summary>
-    /// <param name="VersionLineFormat">バージョンの行の書式。{0} にバージョン、{1} に版の種類が入る。</param>
-    /// <param name="StoreEdition">ストア版（パッケージあり）の呼び方。</param>
-    /// <param name="ExeEdition">exe 版（パッケージなし）の呼び方。</param>
-    public sealed record Texts(string VersionLineFormat, string StoreEdition, string ExeEdition)
-    {
-        /// <summary>日本語の文言（StoreReleaseKit の決まりの表示）。</summary>
-        public static Texts Japanese { get; } = new("バージョン {0}（{1}）", "ストア版", "exe 版");
     }
 }
