@@ -967,6 +967,59 @@ public sealed class WallpaperRotationServiceTests : IDisposable
         await _composer.Received(1).ComposeAsync(Arg.Any<WallpaperCompositionRequest>(), Arg.Any<CancellationToken>());
     }
 
+    // ---- ランダムの周 ----
+
+    [Fact]
+    public async Task ランダムは再起動をはさんでもひと通り表示するまで同じ画像を選ばない()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        string[] many = [.. Enumerable.Range(1, 12).Select(i => $@"C:\w\{i}.jpg")];
+        SetupFolder(@"C:\w", many);
+        await _settings.UpdateAsync(
+            s => s.WithMonitor(s.GetMonitor("MON1") with { SelectionMode = ImageSelectionMode.Random }), ct);
+        var shown = new List<string>();
+        _wallpaper.When(w => w.SetWallpaperAsync("MON1", Arg.Any<string>(), Arg.Any<CancellationToken>()))
+            .Do(c => shown.Add(c.ArgAt<string>(1)));
+
+        for (int restart = 0; restart < 4; restart++)
+        {
+            using WallpaperRotationService sut = CreateSut();
+            for (int i = 0; i < 3; i++)
+            {
+                await sut.NextAsync("MON1", ct);
+            }
+        }
+
+        Assert.Equal(many.Order(), shown.Order());
+    }
+
+    [Fact]
+    public async Task ランダムで合う画像が少なくても調べた続きから探して見つける()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        string[] many = [.. Enumerable.Range(1, 200).Select(i => $@"C:\w\{i}.jpg")];
+        SetupFolder(@"C:\w", many);
+        foreach (string path in many)
+        {
+            _dimensions.Set(path, 1080, 1920);
+        }
+
+        _dimensions.Set(many[120], 1920, 1080);
+        await _settings.UpdateAsync(s => s.WithMonitor(s.GetMonitor("MON1") with
+        {
+            SelectionMode = ImageSelectionMode.Random,
+            MatchOrientation = true,
+        }), ct);
+
+        // 1 回に調べるのは 48 枚までなので、200 枚は 5 回で調べ終わる
+        for (int i = 0; i < 5; i++)
+        {
+            await _sut.NextAsync("MON1", ct);
+        }
+
+        await _wallpaper.Received().SetWallpaperAsync("MON1", many[120], Arg.Any<CancellationToken>());
+    }
+
     // ---- 16 分割 ----
 
     [Fact]

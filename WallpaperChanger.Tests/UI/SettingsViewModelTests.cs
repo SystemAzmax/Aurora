@@ -615,7 +615,7 @@ public sealed class SettingsViewModelTests : IDisposable
 
         _messageDialog.Received(1).ShowMessage(
             "オーロラ壁紙チェンジャー について",
-            "オーロラ壁紙チェンジャー\nバージョン 1.2.0\n\n© 2026 SystemAzmax");
+            "オーロラ壁紙チェンジャー\nバージョン 1.3.0\n\n© 2026 SystemAzmax");
     }
 
     [Fact]

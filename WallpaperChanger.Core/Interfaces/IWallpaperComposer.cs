@@ -11,7 +11,7 @@ namespace WallpaperChanger.Core.Interfaces;
 /// <param name="Rows">行数。</param>
 /// <param name="Width">出力画像の幅（モニターの解像度）。</param>
 /// <param name="Height">出力画像の高さ（モニターの解像度）。</param>
-/// <param name="Fit">各画像をマスに収める方法。余白は <paramref name="EmptyColor"/> で塗る。</param>
+/// <param name="Fit">各画像をマスに収める方法。余白は <paramref name="EmptyColor"/> で塗る（<see cref="ImageFit.FitWithBlur"/> では、ぼかした画像を敷く）。</param>
 /// <param name="Gap">マスの間隔（ピクセル）。</param>
 /// <param name="GapColor">マスの間隔の色（0xRRGGBB）。</param>
 /// <param name="EmptyColor">画像の無いマスと、画像がマスを覆わない余白の色（0xRRGGBB）。</param>

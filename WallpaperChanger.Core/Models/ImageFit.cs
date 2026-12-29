@@ -16,4 +16,10 @@ public enum ImageFit
 
     /// <summary>拡大縮小せずに中央に置く。枠より大きい画像は中央を切り抜く（Windows の「中央に表示」）。</summary>
     Center = 3,
+
+    /// <summary>
+    /// <see cref="Fit"/> と同じく画像全体を収め、余白には同じ画像を広げてぼかしたものを敷く。
+    /// Windows の「調整方法」には無い。1 枚表示だけで使う。
+    /// </summary>
+    FitWithBlur = 4,
 }

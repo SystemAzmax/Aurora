@@ -11,7 +11,8 @@ public sealed class SequentialImageSelector : IImageSelector
 {
     public ImageSelectionMode Mode => ImageSelectionMode.Sequential;
 
-    public IReadOnlyList<string> SelectNext(IReadOnlyList<string> images, IReadOnlyList<string> currentImages, int count)
+    public IReadOnlyList<ImagePick> SelectNext(
+        IReadOnlyList<string> images, IReadOnlyList<string> currentImages, int count, RandomCycle? cycle = null)
     {
         ArgumentNullException.ThrowIfNull(images);
         ArgumentNullException.ThrowIfNull(currentImages);
@@ -34,10 +35,10 @@ public sealed class SequentialImageSelector : IImageSelector
             lastIndex = ImageListSearch.IndexOfPreceding(images, currentImages[^1]);
         }
 
-        var selected = new string[count];
+        var selected = new ImagePick[count];
         for (int i = 0; i < count; i++)
         {
-            selected[i] = images[(lastIndex + 1 + i) % images.Count];
+            selected[i] = new ImagePick(images[(lastIndex + 1 + i) % images.Count]);
         }
 
         return selected;

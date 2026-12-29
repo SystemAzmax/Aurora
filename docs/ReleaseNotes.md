@@ -2,6 +2,30 @@
 
 Microsoft Store の「このバージョンの新機能」（listingData の `ReleaseNotes`、1,500 文字まで）に入れる文面を、バージョンごとに残す。新しいバージョンを上に足す。各言語のコードブロックの中身を、そのまま貼り付ける。
 
+## 1.3.0
+
+### 日本語（ja-jp）
+
+```text
+【新機能】
+・余白をぼかす: 1 枚表示の「表示方法」に「全体を表示（余白をぼかす）」を加えました。写真を切らずに全体を表示し、余白には同じ写真をぼかして表示します。スマートフォンで撮った縦長の写真も、横長の画面いっぱいに表示できます。
+
+【改善】
+・「ランダム」で、フォルダの画像をひと通り表示するまで、同じ画像を選ばないようにしました。
+・設定画面の「アプリの情報」のボタンの幅をそろえ、バージョンの表示を簡潔にしました。
+```
+
+### English (en-us)
+
+```text
+New features
+- Blurred margins: For the single-image layout, you can now choose "Fit with blurred margins" as the fit. It shows the whole photo without cropping and fills the margins with a blurred copy of it, so portrait photos from your phone fill a wide screen.
+
+Improvements
+- "Random" no longer repeats an image until all images in your folders have been shown.
+- In Settings, the buttons under App information now have the same width, and the version is shown more simply.
+```
+
 ## 1.2.0
 
 ### 日本語（ja-jp）

@@ -17,6 +17,8 @@ public interface IImageSelector
     /// <param name="images">候補画像（パス順に整列済み）。</param>
     /// <param name="currentImages">現在表示している画像。不明な場合は空。</param>
     /// <param name="count">必要な枚数（1 枚表示なら 1、4 分割なら 4）。</param>
+    /// <param name="cycle">ランダムで、前に選んだときの周の状態。初めて選ぶ場合は null。順送りでは使わない。</param>
     /// <returns>選んだ画像。候補が空の場合は空。</returns>
-    IReadOnlyList<string> SelectNext(IReadOnlyList<string> images, IReadOnlyList<string> currentImages, int count);
+    IReadOnlyList<ImagePick> SelectNext(
+        IReadOnlyList<string> images, IReadOnlyList<string> currentImages, int count, RandomCycle? cycle = null);
 }

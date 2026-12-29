@@ -511,7 +511,7 @@
     <value>Random</value>
   </data>
   <data name="SelectionRandomDescription" xml:space="preserve">
-    <value>Picks images from the folders at random</value>
+    <value>Shows images from the folders in random order, without repeating any until all have been shown</value>
   </data>
   <data name="SelectionSequential" xml:space="preserve">
     <value>In order</value>
@@ -587,6 +587,12 @@
   </data>
   <data name="SingleImageFitFitDescription" xml:space="preserve">
     <value>Scales the image so that all of it fits on the screen, with black margins. Portrait photos are shown without being cut off.</value>
+  </data>
+  <data name="SingleImageFitFitWithBlur" xml:space="preserve">
+    <value>Fit with blurred margins</value>
+  </data>
+  <data name="SingleImageFitFitWithBlurDescription" xml:space="preserve">
+    <value>Scales the image so that all of it fits on the screen, and fills the margins with a blurred copy of the image. Portrait photos fill the screen without being cut off.</value>
   </data>
   <data name="SingleImageFitStretch" xml:space="preserve">
     <value>Stretch</value>

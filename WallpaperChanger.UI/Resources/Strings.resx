@@ -552,7 +552,7 @@
     <value>ランダム</value>
   </data>
   <data name="SelectionRandomDescription" xml:space="preserve">
-    <value>フォルダ内の画像から無作為に選びます</value>
+    <value>フォルダ内の画像を無作為な順に表示し、ひと通り表示するまで同じ画像を選びません</value>
   </data>
   <data name="SelectionSequential" xml:space="preserve">
     <value>順送り</value>
@@ -634,6 +634,12 @@
   </data>
   <data name="SingleImageFitFitDescription" xml:space="preserve">
     <value>画像全体が画面に収まるように拡大縮小し、余白は黒で表示します。縦長の写真も切れずに表示できます。</value>
+  </data>
+  <data name="SingleImageFitFitWithBlur" xml:space="preserve">
+    <value>全体を表示（余白をぼかす）</value>
+  </data>
+  <data name="SingleImageFitFitWithBlurDescription" xml:space="preserve">
+    <value>画像全体が画面に収まるように拡大縮小し、余白には同じ画像をぼかして表示します。縦長の写真も切れずに、画面いっぱいに表示できます。</value>
   </data>
   <data name="SingleImageFitStretch" xml:space="preserve">
     <value>引き伸ばす</value>

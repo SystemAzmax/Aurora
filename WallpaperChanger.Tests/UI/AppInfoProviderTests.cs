@@ -39,7 +39,7 @@ public class AppInfoProviderTests
 
         // Assert
         Assert.Equal("© 2026 SystemAzmax", copyright);
-        Assert.Equal($"オーロラ壁紙チェンジャー\nバージョン 1.2.0\n\n{copyright}", message);
+        Assert.Equal($"オーロラ壁紙チェンジャー\nバージョン 1.3.0\n\n{copyright}", message);
     }
 
     /// <summary>

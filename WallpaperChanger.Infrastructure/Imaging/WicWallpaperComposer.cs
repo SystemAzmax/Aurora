@@ -206,8 +206,15 @@ internal sealed partial class WicWallpaperComposer : IWallpaperComposer
                 (FormatConvertedBitmap tileImage, int offsetX, int offsetY) = LoadTileImage(imagePath, tile.Width, tile.Height, request.Fit, cancellationToken);
                 if (tileImage.PixelWidth < tile.Width || tileImage.PixelHeight < tile.Height)
                 {
-                    // 全体表示・中央表示で画像がマスを覆わない部分は、画像の無いマスと同じ色にする
-                    FillRect(pixels, stride, tile, request.EmptyColor);
+                    // 画像がマスを覆わない部分は、同じ画像をぼかしたものか、画像の無いマスと同じ色にする
+                    if (request.Fit == ImageFit.FitWithBlur)
+                    {
+                        BlurredBackground.Draw(tileImage, pixels, stride, tile);
+                    }
+                    else
+                    {
+                        FillRect(pixels, stride, tile, request.EmptyColor);
+                    }
                 }
 
                 int offset = ((tile.Y + offsetY) * stride) + ((tile.X + offsetX) * BytesPerPixel);

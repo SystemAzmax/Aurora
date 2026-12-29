@@ -80,6 +80,7 @@ Use "Fit" to choose how the image fits each monitor.
 | Use the Windows setting | Sets the image as is and shows it with the fit chosen in Windows "Personalization > Background" (this Windows setting applies to all monitors). HEIC and AVIF images are converted to match this fit |
 | Fill | Scales the image to cover the whole screen and crops the overflow around the center |
 | Fit | Scales the image so that all of it fits on the screen, with black margins. Portrait photos are shown without being cut off |
+| Fit with blurred margins | Like Fit, shows all of the image, but fills the margins with a blurred copy of the image. Portrait photos fill the screen without being cut off |
 | Stretch | Stretches the image to fill the screen, changing its aspect ratio |
 | Center | Shows the image at its original size in the center. Images larger than the screen are cropped around the center, and margins are black |
 
@@ -122,7 +123,7 @@ The two waiting options are on by default. Manual changes, such as "Next wallpap
 
 | Selection | Description |
 | --- | --- |
-| Random | Picks images from the folders at random |
+| Random | Shows images from the folders in random order. No image is repeated until all of them have been shown, and the app remembers where it was even after you exit it |
 | In order | Shows images one by one in file path order |
 
 You can narrow down the images with the following two options (for each monitor; both are off by default).

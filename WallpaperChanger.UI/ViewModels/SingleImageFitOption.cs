@@ -16,6 +16,7 @@ public sealed record SingleImageFitOption(string DisplayName, string Description
         Windows,
         new(Strings.SingleImageFitFill, Strings.SingleImageFitFillDescription, ImageFit.Fill),
         new(Strings.SingleImageFitFit, Strings.SingleImageFitFitDescription, ImageFit.Fit),
+        new(Strings.SingleImageFitFitWithBlur, Strings.SingleImageFitFitWithBlurDescription, ImageFit.FitWithBlur),
         new(Strings.SingleImageFitStretch, Strings.SingleImageFitStretchDescription, ImageFit.Stretch),
         new(Strings.SingleImageFitCenter, Strings.SingleImageFitCenterDescription, ImageFit.Center),
     ];

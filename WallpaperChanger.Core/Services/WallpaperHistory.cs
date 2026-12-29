@@ -12,6 +12,7 @@ internal sealed class WallpaperHistory
     public const int DefaultCapacity = 100;
 
     private readonly List<WallpaperSelection> _items = [];
+    private readonly Dictionary<string, RandomCycle> _randomCycles = new(StringComparer.OrdinalIgnoreCase);
     private readonly int _capacity;
     private int _position = -1;
 
@@ -57,6 +58,14 @@ internal sealed class WallpaperHistory
             }
         }
 
+        foreach ((string poolKey, RandomCycle? cycle) in snapshot.RandomCycles ?? new Dictionary<string, RandomCycle>())
+        {
+            if (cycle is not null)
+            {
+                history._randomCycles[poolKey] = cycle;
+            }
+        }
+
         int excess = history._items.Count - capacity;
         if (excess > 0)
         {
@@ -76,7 +85,26 @@ internal sealed class WallpaperHistory
     public WallpaperHistorySnapshot ToSnapshot(string monitorId)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(monitorId);
-        return new WallpaperHistorySnapshot(monitorId, [.. _items], _position);
+        return new WallpaperHistorySnapshot(
+            monitorId, [.. _items], _position, new Dictionary<string, RandomCycle>(_randomCycles, StringComparer.OrdinalIgnoreCase));
+    }
+
+    /// <summary>ランダムの周の状態。まだ選んでいない取得元では null。</summary>
+    /// <param name="poolKey">画像の取得元（フォルダの組）のキー。</param>
+    public RandomCycle? GetRandomCycle(string poolKey) => _randomCycles.GetValueOrDefault(poolKey);
+
+    /// <summary>
+    /// ランダムの周の状態を覚える。続けて組を記録する（<see cref="Push"/>）ため、これだけでは変更番号を増やさない。
+    /// </summary>
+    public void SetRandomCycle(string poolKey, RandomCycle cycle) => _randomCycles[poolKey] = cycle;
+
+    /// <summary>今は使っていない取得元の周の状態を捨てる（フォルダを変えるたびにたまらないように）。</summary>
+    public void KeepRandomCycles(IReadOnlySet<string> poolKeys)
+    {
+        foreach (string key in _randomCycles.Keys.Where(k => !poolKeys.Contains(k)).ToArray())
+        {
+            _randomCycles.Remove(key);
+        }
     }
 
     /// <summary>新しく表示した組を記録する。現在位置より先の履歴は破棄される。</summary>

@@ -48,7 +48,7 @@ public static class TileLayout
         (int scaledWidth, int scaledHeight) = fit switch
         {
             ImageFit.Fill => ScaleToFill(sourceWidth, sourceHeight, tileWidth, tileHeight),
-            ImageFit.Fit => ScaleToFit(sourceWidth, sourceHeight, tileWidth, tileHeight),
+            ImageFit.Fit or ImageFit.FitWithBlur => ScaleToFit(sourceWidth, sourceHeight, tileWidth, tileHeight),
             ImageFit.Stretch => (tileWidth, tileHeight),
             ImageFit.Center => (sourceWidth, sourceHeight),
             _ => throw new ArgumentOutOfRangeException(nameof(fit), fit, "未対応の表示方法です。"),

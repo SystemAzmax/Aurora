@@ -106,6 +106,23 @@ public sealed class JsonWallpaperHistoryStoreTests : IDisposable
         Assert.True(Directory.Exists(_filePath));
     }
 
+    [Fact]
+    public async Task ランダムの周の状態を保存して読み込める()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        var cycle = new RandomCycle(long.MinValue, ulong.MaxValue);
+        await CreateSut().SaveAsync(
+            [
+                new WallpaperHistorySnapshot(
+                    "M", [WallpaperSelection.ForSingleImage(@"C:\w\1.jpg")], 0, new Dictionary<string, RandomCycle> { [@"C:\W"] = cycle }),
+            ],
+            ct);
+
+        WallpaperHistorySnapshot loaded = Assert.Single(await CreateSut().LoadAsync(ct));
+
+        Assert.Equal(cycle, loaded.RandomCycles![@"C:\W"]);
+    }
+
     private JsonWallpaperHistoryStore CreateSut() => new(
         Options.Create(new HistoryStorageOptions { FilePath = _filePath }),
         NullLogger<JsonWallpaperHistoryStore>.Instance);

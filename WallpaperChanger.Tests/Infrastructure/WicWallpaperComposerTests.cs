@@ -91,6 +91,68 @@ public sealed class WicWallpaperComposerTests : IDisposable
     }
 
     [Fact]
+    public async Task 一枚表示の余白をぼかす表示では画像全体を収めて余白に同じ画像をぼかして敷く()
+    {
+        string image = CreateSplitImage("split.png", 60, 90, Colors.Red, Colors.Blue);
+        WicWallpaperComposer sut = CreateSut();
+
+        // 60×90 を 400×180 に: 高さに合わせて 120×180 に拡大し、左右に 140 ずつ余白
+        string output = await sut.ComposeAsync(
+            new WallpaperCompositionRequest("MON1", [image], 1, 1, 400, 180, ImageFit.FitWithBlur), TestContext.Current.CancellationToken);
+
+        BitmapSource result = Load(output);
+        Assert.Equal((400, 180), (result.PixelWidth, result.PixelHeight));
+
+        // 画像はぼかさず、元の明るさのまま
+        AssertColor(result, 150, 90, Colors.Red);
+        AssertColor(result, 250, 90, Colors.Blue);
+
+        // 余白は、枠いっぱいに広げた画像の同じ位置の色を暗くしたもの
+        byte level = (byte)(255 * BlurredBackground.Brightness);
+        AssertColor(result, 2, 2, Color.FromRgb(level, 0, 0));
+        AssertColor(result, 397, 177, Color.FromRgb(0, 0, level));
+    }
+
+    [Theory]
+    [InlineData(1, 500)]
+    [InlineData(500, 1)]
+    public async Task 余白をぼかす表示では極端に細長い画像でも作れる(int width, int height)
+    {
+        string image = CreateImage("thin.png", width, height, Colors.Red, new PngBitmapEncoder());
+
+        string output = await CreateSut().ComposeAsync(
+            new WallpaperCompositionRequest("MON1", [image], 1, 1, 320, 180, ImageFit.FitWithBlur), TestContext.Current.CancellationToken);
+
+        AssertColor(Load(output), 5, 5, Color.FromRgb((byte)(255 * BlurredBackground.Brightness), 0, 0));
+    }
+
+    [Fact]
+    public void ぼかしは明るさの合計を保ち指定した標準偏差で広がる()
+    {
+        // 中央の 1 画素だけが明るい画像
+        const int size = 101;
+        const int center = 50;
+        var pixels = new float[size * size * 4];
+        pixels[((center * size) + center) * 4] = 10000;
+
+        BlurredBackground.Blur(pixels, size, size, sigma: 5);
+
+        double total = 0, variance = 0;
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                float value = pixels[((y * size) + x) * 4];
+                total += value;
+                variance += value * (x - center) * (x - center);
+            }
+        }
+
+        Assert.Equal(10000, total, 1.0);
+        Assert.Equal(25, variance / total, 0.1);
+    }
+
+    [Fact]
     public async Task 一枚表示の引き伸ばしでは縦横比を変えて画面いっぱいにする()
     {
         string red = CreateImage("red.png", 60, 40, Colors.Red, new PngBitmapEncoder());

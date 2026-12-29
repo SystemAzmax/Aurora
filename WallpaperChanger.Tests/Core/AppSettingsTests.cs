@@ -153,6 +153,22 @@ public class AppSettingsTests
     }
 
     [Fact]
+    public void 余白をぼかす表示方法は1枚表示だけで使え分割表示とスパンでは埋めるに直す()
+    {
+        AppSettings settings = (new AppSettings { Span = new SpanSettings { Fit = ImageFit.FitWithBlur } })
+            .WithMonitor(MonitorSettings.CreateDefault("M") with
+            {
+                SingleImageFit = ImageFit.FitWithBlur,
+                TileStyle = new TileStyle { Fit = ImageFit.FitWithBlur },
+            })
+            .Normalize();
+
+        Assert.Equal(ImageFit.FitWithBlur, settings.GetMonitor("M").SingleImageFit);
+        Assert.Equal(ImageFit.Fill, settings.GetMonitor("M").TileStyle.Fit);
+        Assert.Equal(ImageFit.Fill, settings.Span.Fit);
+    }
+
+    [Fact]
     public void Normalizeは分割表示の見た目が無い設定を既定値にする()
     {
         var settings = new AppSettings().WithMonitor(MonitorSettings.CreateDefault("M") with { TileStyle = null! }).Normalize();

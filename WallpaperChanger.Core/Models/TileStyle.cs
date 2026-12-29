@@ -37,7 +37,7 @@ public sealed record TileStyle
     /// <summary>範囲外の値を補正する。</summary>
     internal TileStyle Normalize() => this with
     {
-        Fit = Enum.IsDefined(Fit) ? Fit : ImageFit.Fill,
+        Fit = Enum.IsDefined(Fit) && Fit != ImageFit.FitWithBlur ? Fit : ImageFit.Fill,
         Gap = Math.Clamp(Gap, 0, MaxGap),
         GapColor = GapColor & 0xFFFFFF,
         EmptyColor = EmptyColor & 0xFFFFFF,
