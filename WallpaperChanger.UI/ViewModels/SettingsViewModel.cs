@@ -1626,15 +1626,16 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         return true;
     }
 
-    private void ShowInfo(string message)
-    {
-        IsStatusError = false;
-        StatusMessage = message;
-    }
+    private void ShowInfo(string message) => ShowStatus(message, isError: false);
 
-    private void ShowError(string message)
+    private void ShowError(string message) => ShowStatus(message, isError: true);
+
+    private void ShowStatus(string message, bool isError)
     {
-        IsStatusError = true;
+        IsStatusError = isError;
+
+        // 同じ操作を続けると同じ文になる。前の文をいったん消し、新しい結果としてスクリーン リーダーに知らせる
+        StatusMessage = null;
         StatusMessage = message;
     }
 

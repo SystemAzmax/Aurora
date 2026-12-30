@@ -108,18 +108,66 @@ public sealed class SettingsWindowAccessibilityTests
         Assert.Equal(["切り替え中の結果"], notified);
     });
 
+    [Theory]
+    [InlineData(WallpaperChangeStatus.Changed)]
+    [InlineData(WallpaperChangeStatus.NoImages)]
+    public Task 同じ切り替えを続けて同じ結果になっても毎回知らせる(WallpaperChangeStatus result)
+    {
+        var rotation = Substitute.For<IWallpaperRotationService>();
+        rotation.NextAsync(Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(_ => ChangeAsync());
+        return RunAsync(async (root, viewModel) =>
+        {
+            List<string?> notified = RecordNotifications(GetStatus(root));
+
+            await viewModel.ChangeSelectedMonitorNowCommand.ExecuteAsync(null);
+            string? message = viewModel.StatusMessage;
+            Assert.False(string.IsNullOrEmpty(message));
+            Assert.Equal([message], notified);
+
+            await viewModel.ChangeSelectedMonitorNowCommand.ExecuteAsync(null);
+            Assert.Equal([message, message], notified);
+        }, rotation);
+
+        // 実際の切り替えと同じく、進み具合を出してから結果を返す
+        async Task<WallpaperChangeResult> ChangeAsync()
+        {
+            await Task.Yield();
+            rotation.ProgressChanged += Raise.EventWith(new WallpaperChangeProgressEventArgs(0, 1, Primary));
+            rotation.ProgressChanged += Raise.EventWith(new WallpaperChangeProgressEventArgs(1, 1, null));
+            return new WallpaperChangeResult([new MonitorChangeResult(Primary, result)]);
+        }
+    }
+
+    [Fact]
+    public Task 進み具合の出ない操作を続けても毎回知らせる() => RunAsync(async (root, viewModel) =>
+    {
+        List<string?> notified = RecordNotifications(GetStatus(root));
+
+        await viewModel.RefreshMonitorsCommand.ExecuteAsync(null);
+        await viewModel.RefreshMonitorsCommand.ExecuteAsync(null);
+
+        string message = Localizer.Format(Strings.MonitorsDetectedFormat, 2);
+        Assert.Equal([message, message], notified);
+    });
+
     /// <summary>画面下部の、操作の結果とエラーを出す文字。</summary>
     private static TextBlock GetStatus(FrameworkElement root) =>
         FindLogicalDescendants(root).OfType<TextBlock>().Last(t => AutomationProperties.GetLiveSetting(t) == AutomationLiveSetting.Polite);
 
-    /// <summary>スクリーン リーダーに知らせる文字の変化を記録する。知らせる時点で、画面に同じ文字が出ていることも確かめる。</summary>
+    /// <summary>
+    /// スクリーン リーダーに知らせる文字の変化を記録する。知らせる時点で、画面に同じ文字が出ていることも確かめる。
+    /// 空の文字は知らせないため、記録しない。
+    /// </summary>
     private static List<string?> RecordNotifications(TextBlock element)
     {
         var notified = new List<string?>();
         DependencyPropertyDescriptor.FromProperty(LiveRegion.TextProperty, typeof(TextBlock)).AddValueChanged(element, (_, _) =>
         {
-            Assert.Equal(element.Text, LiveRegion.GetText(element));
-            notified.Add(LiveRegion.GetText(element));
+            if (LiveRegion.GetText(element) is { Length: > 0 } text)
+            {
+                Assert.Equal(element.Text, text);
+                notified.Add(text);
+            }
         });
         return notified;
     }
@@ -147,9 +195,16 @@ public sealed class SettingsWindowAccessibilityTests
         }
     }
 
-    private static Task RunAsync(Action<FrameworkElement, SettingsViewModel> verify) => WpfTestApplication.RunAsync(async () =>
+    private static Task RunAsync(Action<FrameworkElement, SettingsViewModel> verify) => RunAsync((root, viewModel) =>
     {
-        using SettingsViewModel viewModel = CreateSettingsViewModel();
+        verify(root, viewModel);
+        return Task.CompletedTask;
+    });
+
+    private static Task RunAsync(
+        Func<FrameworkElement, SettingsViewModel, Task> verify, IWallpaperRotationService? rotation = null) => WpfTestApplication.RunAsync(async () =>
+    {
+        using SettingsViewModel viewModel = CreateSettingsViewModel(rotation);
         var window = new SettingsWindow();
         window.InitializeComponent();
         var root = (FrameworkElement)window.Content;
@@ -160,10 +215,10 @@ public sealed class SettingsWindowAccessibilityTests
         root.Measure(new Size(1000, 700));
         root.Arrange(new Rect(0, 0, 1000, 700));
         await WpfTestApplication.FlushAsync();
-        verify(root, viewModel);
+        await verify(root, viewModel);
     });
 
-    internal static SettingsViewModel CreateSettingsViewModel()
+    internal static SettingsViewModel CreateSettingsViewModel(IWallpaperRotationService? rotation = null)
     {
         var monitors = Substitute.For<IMonitorService>();
         monitors.GetMonitorsAsync(Arg.Any<CancellationToken>()).Returns([Left, Primary]);
@@ -184,7 +239,7 @@ public sealed class SettingsWindowAccessibilityTests
             monitors,
             settings,
             Substitute.For<IWallpaperService>(),
-            Substitute.For<IWallpaperRotationService>(),
+            rotation ?? Substitute.For<IWallpaperRotationService>(),
             scheduler,
             Substitute.For<IFolderPickerService>(),
             Substitute.For<IImagePreviewLoader>(),
