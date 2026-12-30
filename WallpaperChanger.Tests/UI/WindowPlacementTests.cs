@@ -39,8 +39,7 @@ public sealed class WindowPlacementTests
     {
         using SettingsViewModel viewModel = SettingsWindowAccessibilityTests.CreateSettingsViewModel();
         SettingsWindow window = SettingsWindowService.CreateWindow(viewModel);
-        window.Width = 20000;
-        window.Height = 20000;
+        PlaceOverPrimaryScreen(window);
         AssertFitsWorkArea(window);
         return Task.CompletedTask;
     });
@@ -49,18 +48,28 @@ public sealed class WindowPlacementTests
     public Task 画面より大きいウィンドウは表示する前に作業領域に収まる() => WpfTestApplication.RunAsync(() =>
     {
         // 最小の大きさも作業領域より大きくしておく
-        var window = new Window
-        {
-            Width = 20000,
-            Height = 20000,
-            MinWidth = 15000,
-            MinHeight = 15000,
-            WindowStartupLocation = WindowStartupLocation.CenterScreen,
-        };
+        var window = new Window();
+        PlaceOverPrimaryScreen(window);
+        window.MinWidth = window.Width;
+        window.MinHeight = window.Height;
         WindowPlacement.KeepInWorkArea(window);
         AssertFitsWorkArea(window);
         return Task.CompletedTask;
     });
+
+    /// <summary>
+    /// メイン モニターから上下左右に少しずつはみ出す大きさと位置にする。
+    /// 画面の中央に開くと、マウス ポインターのあるモニターに置かれ、試すモニターが実行のたびに変わるため、場所を決めておく。
+    /// </summary>
+    private static void PlaceOverPrimaryScreen(Window window)
+    {
+        const double Overflow = 50;
+        window.WindowStartupLocation = WindowStartupLocation.Manual;
+        window.Left = -Overflow;
+        window.Top = -Overflow;
+        window.Width = SystemParameters.PrimaryScreenWidth + (Overflow * 2);
+        window.Height = SystemParameters.PrimaryScreenHeight + (Overflow * 2);
+    }
 
     /// <summary>ウィンドウハンドルだけを作り（画面には出さない）、作業領域と同じ大きさと位置になることを確かめる。</summary>
     private static void AssertFitsWorkArea(Window window)
@@ -72,6 +81,7 @@ public sealed class WindowPlacementTests
             var areas = new NativeMethods.MonitorAreas { Size = Marshal.SizeOf<NativeMethods.MonitorAreas>() };
             Assert.True(NativeMethods.GetMonitorInfo(
                 NativeMethods.MonitorFromWindow(handle, NativeMethods.MonitorDefaultToNearest), ref areas));
+            Assert.Equal((0, 0), (areas.Monitor.Left, areas.Monitor.Top)); // メイン モニターは、いつも左上が原点
             Assert.True(NativeMethods.GetWindowRect(handle, out NativeMethods.Rect rect));
             Assert.Equal(areas.WorkArea, rect);
             Assert.False(window.IsVisible);

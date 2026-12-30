@@ -1,5 +1,6 @@
 ﻿using System.Collections.ObjectModel;
 using System.Globalization;
+using System.Text.RegularExpressions;
 using System.Windows.Markup;
 using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -24,6 +25,12 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     /// <summary>設定を書き出すときに、はじめに表示するファイル名。</summary>
     internal const string ExportFileName = "AuroraWallpaperChanger-settings.json";
 
+    /// <summary>切り替え間隔を打ち終わったとみなすまでの時間。打っている途中の数で保存しないように待つ。</summary>
+    internal static readonly TimeSpan IntervalInputDelay = TimeSpan.FromMilliseconds(600);
+
+    /// <summary>マスの間隔のスライダーが止まったとみなすまでの時間。動かしている間に何度も合成し直さないように待つ。</summary>
+    internal static readonly TimeSpan TileGapInputDelay = TimeSpan.FromMilliseconds(500);
+
     private readonly IMonitorService _monitorService;
     private readonly ISettingsService _settingsService;
     private readonly IWallpaperService _wallpaperService;
@@ -43,6 +50,8 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     private readonly ILockScreenService _lockScreen;
     private readonly IUiDispatcher _uiDispatcher;
     private readonly ILogger<SettingsViewModel> _logger;
+    private readonly PendingInput _intervalInput;
+    private readonly PendingInput _tileGapInput;
 
     private CancellationTokenSource? _previewCts;
     private bool _isLoading;
@@ -70,6 +79,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         IAppearanceService appearance,
         ILockScreenService lockScreen,
         IUiDispatcher uiDispatcher,
+        TimeProvider timeProvider,
         ILogger<SettingsViewModel> logger)
     {
         _logDirectory = logDirectory ?? throw new ArgumentNullException(nameof(logDirectory));
@@ -90,6 +100,9 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         _appearance = appearance ?? throw new ArgumentNullException(nameof(appearance));
         _lockScreen = lockScreen ?? throw new ArgumentNullException(nameof(lockScreen));
         _uiDispatcher = uiDispatcher ?? throw new ArgumentNullException(nameof(uiDispatcher));
+        ArgumentNullException.ThrowIfNull(timeProvider);
+        _intervalInput = new PendingInput(IntervalInputDelay, timeProvider);
+        _tileGapInput = new PendingInput(TileGapInputDelay, timeProvider);
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
         // 初期値の代入で変更ハンドラが保存処理を走らせないよう、読み込み中として扱う
@@ -536,6 +549,13 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     /// <summary>切り替え中か。切り替え中は切り替えのボタンを押せない（順番待ちになり、さらに待たされないように）。</summary>
     public bool IsChangingWallpaper => ChangeProgressText is not null;
 
+    /// <summary>止まるのを待っている入力（切り替え間隔とマスの間隔）を、すぐに反映する。画面を閉じるときに、直前の入力を失わないために使う。</summary>
+    internal void ApplyPendingInput()
+    {
+        _intervalInput.Flush();
+        _tileGapInput.Flush();
+    }
+
     public void Dispose()
     {
         if (_disposed)
@@ -549,6 +569,8 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         _scheduler.StateChanged -= OnSchedulerStateChanged;
         _monitorWatcher.ConfigurationChanged -= OnMonitorConfigurationChanged;
         _settingsService.SettingsChanged -= OnSettingsChanged;
+        _intervalInput.Dispose();
+        _tileGapInput.Dispose();
         _previewCts?.Cancel();
         _previewCts?.Dispose();
         _previewCts = null;
@@ -928,6 +950,9 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     // 編集対象の一覧が切り替わったら、前の一覧での選択は解除する
     partial void OnSelectedTileChanged(TileItemViewModel? value) => SelectedFolder = null;
 
+    // 動かしたばかりのマスの間隔は、別のモニターを選ぶ前に、動かしたときのモニターに保存する
+    partial void OnSelectedMonitorChanging(MonitorItemViewModel? value) => _tileGapInput.Flush();
+
     partial void OnSelectedMonitorChanged(MonitorItemViewModel? value)
     {
         LoadMonitorSettings(value);
@@ -1043,9 +1068,24 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         value == ImageFit.Fit ? Strings.TileFitChangedFit : Strings.TileFitChangedFill,
         l => l.IsSplit());
 
-    partial void OnTileGapChanged(int value) => ChangeAppearance(
-        Strings.OperationChangeTileGap, m => m with { TileStyle = m.TileStyle with { Gap = Math.Clamp(value, 0, TileStyle.MaxGap) } },
-        Localizer.Format(Strings.TileGapChangedFormat, value), l => l.IsSplit());
+    partial void OnTileGapChanged(int value)
+    {
+        if (!_isLoading)
+        {
+            _tileGapInput.Schedule(() => ApplyTileGap(value));
+        }
+    }
+
+    private void ApplyTileGap(int gap)
+    {
+        // 動かしてから元の値に戻したときは、保存も合成もし直さない
+        if (SelectedMonitor is { } monitor && _settingsService.Current.GetMonitor(monitor.Id).TileStyle.Gap != gap)
+        {
+            ChangeAppearance(
+                Strings.OperationChangeTileGap, m => m with { TileStyle = m.TileStyle with { Gap = Math.Clamp(gap, 0, TileStyle.MaxGap) } },
+                Localizer.Format(Strings.TileGapChangedFormat, gap), l => l.IsSplit());
+        }
+    }
 
     partial void OnSelectedTileGapColorChanged(TileColorOption? value)
     {
@@ -1275,9 +1315,20 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         });
     }
 
-    partial void OnIntervalTextChanged(string value) => ApplyInterval();
+    partial void OnIntervalTextChanged(string value)
+    {
+        if (!_isLoading)
+        {
+            _intervalInput.Schedule(ApplyInterval);
+        }
+    }
 
-    partial void OnSelectedIntervalUnitChanged(IntervalUnitOption value) => ApplyInterval();
+    partial void OnSelectedIntervalUnitChanged(IntervalUnitOption value)
+    {
+        // 打ったばかりの数は、新しい単位と合わせて 1 回だけ確かめる（前の単位では保存しない）
+        _intervalInput.Cancel();
+        ApplyInterval();
+    }
 
     private void ApplyInterval()
     {
@@ -1312,12 +1363,26 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         });
     }
 
-    /// <summary>切り替え間隔の入力を整数として読む。日本語入力のまま打った全角の数字も受け付ける。読めなければ null。</summary>
+    /// <summary>
+    /// 切り替え間隔の入力を整数として読む。日本語入力のまま打った全角の数字と、桁区切りの「,」（1,440）も受け付ける。読めなければ null。
+    /// </summary>
     private static int? ParseIntervalValue(string text)
     {
-        string halfWidth = string.Concat(text.Select(c => c is >= '０' and <= '９' ? (char)(c - '０' + '0') : c));
-        return int.TryParse(halfWidth, NumberStyles.Integer, CultureInfo.InvariantCulture, out int value) ? value : null;
+        // 全角の英数字と記号は、半角と同じ順に並んでいる
+        string number = string.Concat(text.Select(c => c is >= '！' and <= '～' ? (char)(c - '！' + '!') : c)).Trim();
+
+        // NumberStyles.AllowThousands は「,」の位置を見ず、小数のつもりの 1,5 を 15 と読むため、正しい位置のときだけ取り除く
+        if (GroupedNumberRegex().IsMatch(number))
+        {
+            number = number.Replace(",", string.Empty, StringComparison.Ordinal);
+        }
+
+        return int.TryParse(number, NumberStyles.Integer, CultureInfo.InvariantCulture, out int value) ? value : null;
     }
+
+    /// <summary>3 桁ごとに「,」で区切った整数。</summary>
+    [GeneratedRegex("^[1-9][0-9]{0,2}(,[0-9]{3})+$")]
+    private static partial Regex GroupedNumberRegex();
 
     private static string FormatIntervalValue(int value) => value.ToString(CultureInfo.InvariantCulture);
 
@@ -1462,7 +1527,13 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
             SelectedSingleImageFit = SingleImageFitOption.From(settings.SingleImageFit);
             TileStyle style = settings.TileStyle;
             TileFit = style.Fit;
-            TileGap = style.Gap;
+
+            // 動かしている間に、ほかの変更の保存が終わって読み直しても、スライダーを前の値に戻さない
+            if (!_tileGapInput.IsPending)
+            {
+                TileGap = style.Gap;
+            }
+
             TileGapColors = TileColorOption.OptionsFor(style.GapColor);
             SelectedTileGapColor = TileGapColors.First(c => c.Rgb == style.GapColor);
             EmptyTileColors = TileColorOption.OptionsFor(style.EmptyColor);
@@ -1569,9 +1640,10 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         // 接続していないときにも設定画面でどのモニターか分かるよう、名前も記録する
         await _settingsService.UpdateAsync(s => s.WithMonitor(update(s.GetMonitor(monitor.Id)) with { DisplayName = monitor.DisplayName }));
 
-        if (ReferenceEquals(SelectedMonitor, monitor))
+        // 保存している間にモニターの一覧を作り直すと、同じモニターでも別のオブジェクトになるため、ID で比べる
+        if (string.Equals(SelectedMonitor?.Id, monitor.Id, StringComparison.OrdinalIgnoreCase))
         {
-            LoadMonitorSettings(monitor);
+            LoadMonitorSettings(SelectedMonitor);
         }
     }
 

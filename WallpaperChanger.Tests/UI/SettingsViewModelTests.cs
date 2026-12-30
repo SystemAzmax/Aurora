@@ -1,5 +1,6 @@
 ﻿using System.Globalization;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using WallpaperChanger.Core.Interfaces;
 using WallpaperChanger.Core.Models;
@@ -32,6 +33,7 @@ public sealed class SettingsViewModelTests : IDisposable
     private readonly IMonitorSettingsInheritor _inheritor = Substitute.For<IMonitorSettingsInheritor>();
     private readonly IAppearanceService _appearance = Substitute.For<IAppearanceService>();
     private readonly ILockScreenService _lockScreen = Substitute.For<ILockScreenService>();
+    private readonly FakeTimeProvider _time = new();
     private readonly InMemorySettingsService _settings;
     private readonly SettingsViewModel _sut;
 
@@ -55,7 +57,7 @@ public sealed class SettingsViewModelTests : IDisposable
         _sut = new SettingsViewModel(
             _monitors, _settings, _wallpaper, _rotation, _scheduler, _folderPicker, _previewLoader, _identifier, _startup, _watcher,
             _logDirectory, _folderLauncher, _messageDialog, _settingsFileDialog, _inheritor, _appearance, _lockScreen,
-            new InlineUiDispatcher(), NullLogger<SettingsViewModel>.Instance);
+            new InlineUiDispatcher(), _time, NullLogger<SettingsViewModel>.Instance);
     }
 
     public void Dispose() => _sut.Dispose();
@@ -820,18 +822,18 @@ public sealed class SettingsViewModelTests : IDisposable
         await _sut.InitializeCommand.ExecuteAsync(null);
 
         _sut.SelectedIntervalUnit = IntervalUnitOption.Minutes;
-        _sut.IntervalText = "15";
+        EnterInterval("15");
         Assert.Equal(15, _settings.Current.IntervalMinutes);
         Assert.False(_sut.HasIntervalError);
 
         _sut.SelectedIntervalUnit = IntervalUnitOption.Hours;
         Assert.Equal(15 * 60, _settings.Current.IntervalMinutes);
 
-        _sut.IntervalText = "25";
+        EnterInterval("25");
         Assert.True(_sut.HasIntervalError);
         Assert.Equal(15 * 60, _settings.Current.IntervalMinutes);
 
-        _sut.IntervalText = "24";
+        EnterInterval("24");
         Assert.False(_sut.HasIntervalError);
         Assert.Equal(AppSettings.MaxIntervalMinutes, _settings.Current.IntervalMinutes);
     }
@@ -846,7 +848,7 @@ public sealed class SettingsViewModelTests : IDisposable
         await _sut.InitializeCommand.ExecuteAsync(null);
         _sut.SelectedIntervalUnit = IntervalUnitOption.Hours;
 
-        _sut.IntervalText = hours.ToString(CultureInfo.InvariantCulture);
+        EnterInterval(hours.ToString(CultureInfo.InvariantCulture));
 
         Assert.True(_sut.HasIntervalError);
         Assert.Equal(120, _settings.Current.IntervalMinutes);
@@ -859,32 +861,117 @@ public sealed class SettingsViewModelTests : IDisposable
     [InlineData("1.5")]
     [InlineData("１．５")]
     [InlineData("99999999999")] // int に収まらない値
+    [InlineData("1,5")] // 小数のつもりの「,」。15 と読まない
+    [InlineData("0,0,5")]
+    [InlineData("0,005")]
     public async Task 整数に読めない切り替え間隔はエラーを表示して保存しない(string text)
     {
         await _sut.InitializeCommand.ExecuteAsync(null);
 
-        _sut.IntervalText = text;
+        EnterInterval(text);
 
         Assert.Equal(Strings.IntervalOutOfRange, _sut.IntervalError);
         Assert.Equal(120, _settings.Current.IntervalMinutes);
 
         // 保存してある値に戻すと、エラーが消える
-        _sut.IntervalText = "2";
+        EnterInterval("2");
         Assert.False(_sut.HasIntervalError);
         Assert.Equal(0, _settings.UpdateCount);
     }
 
     [Theory]
-    [InlineData("３")] // 日本語入力のまま打った全角の数字
-    [InlineData(" 3 ")]
-    public async Task 全角の数字と前後の空白のある切り替え間隔も保存する(string text)
+    [InlineData("300", 300)]
+    [InlineData("３００", 300)] // 日本語入力のまま打った全角の数字
+    [InlineData(" 300 ", 300)]
+    [InlineData("３００　", 300)] // 全角の空白
+    [InlineData("1,440", 1440)]
+    [InlineData("１，４４０", 1440)]
+    public async Task 全角の数字や桁区切りや前後の空白のある切り替え間隔も保存する(string text, int expectedMinutes)
     {
         await _sut.InitializeCommand.ExecuteAsync(null);
+        _sut.SelectedIntervalUnit = IntervalUnitOption.Minutes;
 
-        _sut.IntervalText = text;
+        EnterInterval(text);
 
         Assert.False(_sut.HasIntervalError);
-        Assert.Equal(180, _settings.Current.IntervalMinutes);
+        Assert.Equal(expectedMinutes, _settings.Current.IntervalMinutes);
+    }
+
+    [Fact]
+    public async Task 切り替え間隔は打ち終わってから一度だけ保存する()
+    {
+        int before = await InitializeWithIntervalAsync(30);
+
+        _sut.IntervalText = "4";
+        _time.Advance(SettingsViewModel.IntervalInputDelay / 2);
+        _sut.IntervalText = "";
+        _time.Advance(SettingsViewModel.IntervalInputDelay / 2);
+        _sut.IntervalText = "45";
+        _time.Advance(SettingsViewModel.IntervalInputDelay - TimeSpan.FromMilliseconds(1));
+        Assert.False(_sut.HasIntervalError);
+        Assert.Equal(before, _settings.UpdateCount);
+
+        _time.Advance(TimeSpan.FromMilliseconds(1));
+        Assert.Equal(45, _settings.Current.IntervalMinutes);
+
+        _time.Advance(SettingsViewModel.IntervalInputDelay * 2);
+        Assert.Equal(before + 1, _settings.UpdateCount);
+    }
+
+    [Theory]
+    [InlineData(30)] // 前の数のままだと 30 時間で、範囲外のエラーになる
+    [InlineData(10)] // 前の数のままだと 10 時間で保存される
+    public async Task 数を打ってすぐ単位を変えると新しい組み合わせだけを保存する(int minutes)
+    {
+        int before = await InitializeWithIntervalAsync(minutes);
+        List<string> errors = RecordIntervalErrors();
+
+        _sut.IntervalText = "2";
+        _sut.SelectedIntervalUnit = IntervalUnitOption.Hours;
+        Assert.Equal(120, _settings.Current.IntervalMinutes);
+
+        _time.Advance(SettingsViewModel.IntervalInputDelay * 2);
+        Assert.Equal(before + 1, _settings.UpdateCount);
+        Assert.Empty(errors);
+    }
+
+    [Fact]
+    public async Task 正しくない数を打ってすぐ単位を変えてもエラーは一度だけ出す()
+    {
+        await InitializeWithIntervalAsync(30);
+        List<string> errors = RecordIntervalErrors();
+
+        _sut.IntervalText = "abc";
+        _sut.SelectedIntervalUnit = IntervalUnitOption.Hours;
+        _time.Advance(SettingsViewModel.IntervalInputDelay * 2);
+
+        Assert.Equal([Strings.IntervalOutOfRange], errors);
+    }
+
+    [Fact]
+    public async Task 打っている途中の切り替え間隔は読み直した設定を上書きしない()
+    {
+        int before = await InitializeWithIntervalAsync(30);
+
+        _sut.IntervalText = "45";
+        await _sut.InitializeCommand.ExecuteAsync(null);
+        _time.Advance(SettingsViewModel.IntervalInputDelay * 2);
+
+        Assert.Equal("30", _sut.IntervalText);
+        Assert.Equal(before, _settings.UpdateCount);
+    }
+
+    [Fact]
+    public async Task 破棄したあとは待っていた入力を保存しない()
+    {
+        await _sut.InitializeCommand.ExecuteAsync(null);
+        _sut.IntervalText = "5";
+        _sut.TileGap = 20;
+
+        _sut.Dispose();
+        _time.Advance(SettingsViewModel.IntervalInputDelay * 2);
+
+        Assert.Equal(0, _settings.UpdateCount);
     }
 
     [Fact]
@@ -1085,7 +1172,7 @@ public sealed class SettingsViewModelTests : IDisposable
         await _sut.InitializeCommand.ExecuteAsync(null);
 
         _sut.IsTileFitWhole = true;
-        _sut.TileGap = 0;
+        MoveTileGap(0);
         _sut.SelectedTileGapColor = TileColorOption.Presets.Single(c => c.DisplayName == "白");
         _sut.SelectedEmptyTileColor = TileColorOption.Presets.Single(c => c.DisplayName == "灰色");
 
@@ -1102,10 +1189,86 @@ public sealed class SettingsViewModelTests : IDisposable
     {
         await _sut.InitializeCommand.ExecuteAsync(null);
 
-        _sut.TileGap = 16;
+        MoveTileGap(16);
 
         Assert.Equal(16, _settings.Current.GetMonitor("MON-P").TileStyle.Gap);
         await _rotation.DidNotReceive().ReapplyAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task マスの間隔はスライダーが止まってから一度だけ保存する()
+    {
+        await _sut.InitializeCommand.ExecuteAsync(null);
+
+        for (int gap = TileStyle.DefaultGap + 1; gap <= 20; gap++)
+        {
+            _sut.TileGap = gap;
+            _time.Advance(SettingsViewModel.TileGapInputDelay / 2);
+        }
+
+        Assert.Equal("20 px", _sut.TileGapText);
+        Assert.Equal(0, _settings.UpdateCount);
+
+        _time.Advance(SettingsViewModel.TileGapInputDelay);
+        Assert.Equal(20, _settings.Current.GetMonitor("MON-P").TileStyle.Gap);
+        Assert.Equal(1, _settings.UpdateCount);
+
+        // 動かしてから元の値に戻したときは、保存し直さない
+        _sut.TileGap = 10;
+        _sut.TileGap = 20;
+        _time.Advance(SettingsViewModel.TileGapInputDelay);
+        Assert.Equal(1, _settings.UpdateCount);
+    }
+
+    [Theory]
+    [InlineData(TileStyle.DefaultGap)] // 2 台とも同じ間隔
+    [InlineData(12)]
+    public async Task マスの間隔を動かしてすぐ別のモニターを選んでも動かしたモニターに保存する(int otherGap)
+    {
+        _rotation.ReapplyAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Changed(Primary));
+        await _settings.UpdateAsync(s => s
+            .WithMonitor(s.GetMonitor("MON-P") with { Layout = WallpaperLayout.Grid2x2 })
+            .WithMonitor(s.GetMonitor("MON-L") with { TileStyle = new TileStyle { Gap = otherGap } }), TestContext.Current.CancellationToken);
+        await _sut.InitializeCommand.ExecuteAsync(null);
+
+        _sut.TileGap = 20;
+        _sut.SelectedMonitor = _sut.Monitors.Single(m => m.Id == "MON-L");
+        Assert.Equal(otherGap, _sut.TileGap);
+        _time.Advance(SettingsViewModel.TileGapInputDelay * 2);
+
+        Assert.Equal(20, _settings.Current.GetMonitor("MON-P").TileStyle.Gap);
+        Assert.Equal(otherGap, _settings.Current.GetMonitor("MON-L").TileStyle.Gap);
+        await _rotation.Received(1).ReapplyAsync("MON-P", Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task マスの間隔を保存している間にモニターを検出し直しても保存した値を表示する()
+    {
+        await _sut.InitializeCommand.ExecuteAsync(null);
+        var saving = new TaskCompletionSource();
+        _settings.BeforeUpdate = () => saving.Task;
+
+        _sut.TileGap = 20;
+        await _sut.RefreshMonitorsCommand.ExecuteAsync(null);
+        saving.SetResult();
+        await WaitUntilAsync(() => _settings.UpdateCount == 1);
+
+        Assert.Equal(20, _settings.Current.GetMonitor("MON-P").TileStyle.Gap);
+        await WaitUntilAsync(() => _sut.TileGap == 20);
+    }
+
+    [Fact]
+    public async Task スライダーを動かしている間にほかの変更を保存しても前の間隔に戻さない()
+    {
+        await _sut.InitializeCommand.ExecuteAsync(null);
+
+        _sut.TileGap = 20;
+        _sut.SelectedTileGapColor = TileColorOption.Presets.Single(c => c.DisplayName == "白");
+        Assert.Equal(20, _sut.TileGap);
+        _time.Advance(SettingsViewModel.TileGapInputDelay);
+
+        TileStyle style = _settings.Current.GetMonitor("MON-P").TileStyle;
+        Assert.Equal((20, 0xFFFFFF), (style.Gap, style.GapColor));
     }
 
     [Fact]
@@ -1406,6 +1569,42 @@ public sealed class SettingsViewModelTests : IDisposable
 
         _folderLauncher.Received(1).OpenFolder(@"C:\Logs\WallpaperChanger");
         Assert.Equal(@"C:\Logs\WallpaperChanger", _sut.LogDirectory);
+    }
+
+    /// <summary>切り替え間隔を決めて画面を開く。それまでに保存した回数を返す。</summary>
+    private async Task<int> InitializeWithIntervalAsync(int minutes)
+    {
+        await _settings.UpdateAsync(s => s.WithInterval(minutes), TestContext.Current.CancellationToken);
+        await _sut.InitializeCommand.ExecuteAsync(null);
+        return _settings.UpdateCount;
+    }
+
+    /// <summary>切り替え間隔のエラーが出るたびに記録する（消えたことは記録しない）。</summary>
+    private List<string> RecordIntervalErrors()
+    {
+        var errors = new List<string>();
+        _sut.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(SettingsViewModel.IntervalError) && _sut.IntervalError is { } error)
+            {
+                errors.Add(error);
+            }
+        };
+        return errors;
+    }
+
+    /// <summary>切り替え間隔を打ち、打ち終わったとみなす時間まで進める。</summary>
+    private void EnterInterval(string text)
+    {
+        _sut.IntervalText = text;
+        _time.Advance(SettingsViewModel.IntervalInputDelay);
+    }
+
+    /// <summary>マスの間隔のスライダーを動かし、止まったとみなす時間まで進める。</summary>
+    private void MoveTileGap(int gap)
+    {
+        _sut.TileGap = gap;
+        _time.Advance(SettingsViewModel.TileGapInputDelay);
     }
 
     private static async Task WaitUntilAsync(Func<bool> condition)

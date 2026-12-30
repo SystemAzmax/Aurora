@@ -6,7 +6,6 @@
     <FontFamily x:Key="SymbolFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
 
     <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
-    <conv:DisplayedMessageConverter x:Key="DisplayedMessageConverter" />
     <conv:NullToVisibleConverter x:Key="NullToVisibleConverter" />
     <conv:ZeroToVisibleConverter x:Key="ZeroToVisibleConverter" />
 

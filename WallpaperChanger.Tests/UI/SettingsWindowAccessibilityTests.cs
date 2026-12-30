@@ -5,6 +5,7 @@ using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using WallpaperChanger.Core.Interfaces;
 using WallpaperChanger.Core.Models;
@@ -24,6 +25,9 @@ public sealed class SettingsWindowAccessibilityTests
 {
     private static readonly MonitorInfo Left = new("MON-L", 1, "Left", new MonitorBounds(-1920, 0, 0, 1080), 1920, 1080);
     private static readonly MonitorInfo Primary = new("MON-P", 0, "Primary", new MonitorBounds(0, 0, 2560, 1440), 2560, 1440);
+
+    /// <summary>打ち終わるのを待つ時間などを進める時計。UI スレッドだけで使う。</summary>
+    private static readonly FakeTimeProvider Time = new();
 
     [Fact]
     public Task 操作できる部品にはすべて名前がある() => RunAsync((root, _) =>
@@ -73,7 +77,7 @@ public sealed class SettingsWindowAccessibilityTests
     });
 
     [Fact]
-    public Task 切り替えの進み具合とそのあとに戻る前の結果は知らせない() => RunAsync((root, viewModel) =>
+    public Task 切り替えの進み具合と前の結果に戻ったことは知らせない() => RunAsync((root, viewModel) =>
     {
         TextBlock status = GetStatus(root);
         List<string?> notified = RecordNotifications(status);
@@ -93,18 +97,19 @@ public sealed class SettingsWindowAccessibilityTests
     });
 
     [Fact]
-    public Task 切り替え中に出た結果は画面に出てから知らせる() => RunAsync((root, viewModel) =>
+    public Task 切り替え中に出た結果は進み具合ではなく結果の文を知らせる() => RunAsync((root, viewModel) =>
     {
         TextBlock status = GetStatus(root);
         List<string?> notified = RecordNotifications(status);
 
-        // 切り替え中は画面に進み具合が出ているため、ここで知らせると、進み具合のほうが読まれる
+        // 画面には進み具合が出ていても、知らせるのは結果の文
         viewModel.ChangeProgressText = "1 台目";
         viewModel.StatusMessage = "切り替え中の結果";
         Assert.Equal("1 台目", status.Text);
-        Assert.Empty(notified);
+        Assert.Equal(["切り替え中の結果"], notified);
 
         viewModel.ChangeProgressText = null;
+        Assert.Equal("切り替え中の結果", status.Text);
         Assert.Equal(["切り替え中の結果"], notified);
     });
 
@@ -151,50 +156,102 @@ public sealed class SettingsWindowAccessibilityTests
     });
 
     [Fact]
-    public Task 切り替え間隔に正しくない値を入れるたびに知らせる() => RunAsync((root, _) =>
+    public Task 切り替え間隔に正しくない値を入れるたびに知らせる() => RunAsync(async (root, _) =>
     {
-        TextBlock error = GetLiveTexts(root)[0];
+        TextBlock error = GetIntervalError(root);
         List<string?> notified = RecordNotifications(error);
-        TextBox input = FindLogicalDescendants(root).OfType<TextBox>().Single(t => AutomationProperties.GetName(t) == Strings.Interval);
 
         // 範囲外の値、別の範囲外の値（25 時間）、小数、文字、空の順に直しても、毎回知らせる
         string[] invalid = ["0", "1500", "1.5", "abc", ""];
         for (int i = 0; i < invalid.Length; i++)
         {
-            Enter(invalid[i]);
+            await EnterIntervalAsync(root, invalid[i]);
             Assert.Equal(Strings.IntervalOutOfRange, error.Text);
             Assert.Equal(Enumerable.Repeat(Strings.IntervalOutOfRange, i + 1), notified);
         }
 
         // 正しい値に直したら、エラーを消すだけで知らせない
-        Enter("30");
+        await EnterIntervalAsync(root, "30");
         Assert.Equal(string.Empty, error.Text);
         Assert.Equal(invalid.Length, notified.Count);
+    });
 
-        // 打ち終わるのを待つ時間（Binding の Delay）を待たずに反映する
-        void Enter(string text)
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task 切り替え間隔のエラーは見える位置まで画面を動かして出す(bool isSplit) => RunAsync(async (root, viewModel) =>
+    {
+        viewModel.IsSingleImageLayout = !isSplit;
+        await WpfTestApplication.FlushAsync();
+        TextBlock error = GetIntervalError(root);
+        TextBox input = GetIntervalInput(root);
+        ScrollViewer scrollViewer = FindLogicalAncestors(error).OfType<ScrollViewer>().First();
+
+        // Tab キーで上から移ってきたときと同じく、入力欄が見える範囲の一番下に来るようにする
+        input.BringIntoView();
+        await WpfTestApplication.FlushAsync();
+        double before = scrollViewer.VerticalOffset;
+        Assert.InRange(before, 1, double.MaxValue);
+
+        await EnterIntervalAsync(root, "1.5");
+
+        Assert.True(scrollViewer.VerticalOffset > before);
+        AssertInView(error);
+        AssertInView(input);
+
+        // 正しい値に直しても、画面は動かさない
+        double shown = scrollViewer.VerticalOffset;
+        await EnterIntervalAsync(root, "45");
+        Assert.Equal(shown, scrollViewer.VerticalOffset);
+
+        void AssertInView(FrameworkElement element)
         {
-            input.Text = text;
-            input.GetBindingExpression(TextBox.TextProperty).UpdateSource();
+            Rect bounds = element.TransformToAncestor(scrollViewer).TransformBounds(new Rect(element.RenderSize));
+            Assert.InRange(bounds.Top, 0, scrollViewer.ActualHeight);
+            Assert.InRange(bounds.Bottom, bounds.Top + 1, scrollViewer.ActualHeight);
         }
     });
 
-    /// <summary>変わったことを知らせる文字。画面の上から、切り替え間隔のエラーと、画面下部の操作の結果。</summary>
-    private static TextBlock[] GetLiveTexts(FrameworkElement root)
+    [Fact]
+    public Task 打った直後に画面を閉じても切り替え間隔とマスの間隔を保存する() => WpfTestApplication.RunAsync(async () =>
     {
-        TextBlock[] texts = [.. FindLogicalDescendants(root).OfType<TextBlock>()
-            .Where(t => AutomationProperties.GetLiveSetting(t) == AutomationLiveSetting.Polite)];
-        Assert.Equal(2, texts.Length);
-        return texts;
-    }
+        var settings = new InMemorySettingsService();
+        using SettingsViewModel viewModel = CreateSettingsViewModel(settings: settings);
+        SettingsWindow window = SettingsWindowService.CreateWindow(viewModel);
+        await viewModel.InitializeCommand.ExecuteAsync(null);
+        await WpfTestApplication.FlushAsync();
+
+        GetIntervalInput(window).Text = "45";
+        FindLogicalDescendants(window).OfType<Slider>().Single().Value = 20;
+        Assert.Equal(0, settings.UpdateCount);
+        window.Close();
+
+        Assert.Equal(45, settings.Current.IntervalMinutes);
+        Assert.Equal(20, settings.Current.GetMonitor(viewModel.SelectedMonitor!.Id).TileStyle.Gap);
+        Assert.Equal(2, settings.UpdateCount);
+    });
+
+    /// <summary>切り替え間隔のエラーを出す文字。</summary>
+    private static TextBlock GetIntervalError(FrameworkElement root) => GetLiveText(root, "IntervalError");
 
     /// <summary>画面下部の、操作の結果とエラーを出す文字。</summary>
-    private static TextBlock GetStatus(FrameworkElement root) => GetLiveTexts(root)[1];
+    private static TextBlock GetStatus(FrameworkElement root) => GetLiveText(root, "OperationStatus");
 
-    /// <summary>
-    /// スクリーン リーダーに知らせる文字の変化を記録する。知らせる時点で、画面に同じ文字が出ていることも確かめる。
-    /// 空の文字は知らせないため、記録しない。
-    /// </summary>
+    private static TextBlock GetLiveText(FrameworkElement root, string automationId) =>
+        FindLogicalDescendants(root).OfType<TextBlock>().Single(t => AutomationProperties.GetAutomationId(t) == automationId);
+
+    private static TextBox GetIntervalInput(FrameworkElement root) =>
+        FindLogicalDescendants(root).OfType<TextBox>().Single(t => AutomationProperties.GetName(t) == Strings.Interval);
+
+    /// <summary>切り替え間隔の入力欄に打ち、打ち終わったとみなす時間まで進める。</summary>
+    private static async Task EnterIntervalAsync(FrameworkElement root, string text)
+    {
+        GetIntervalInput(root).Text = text;
+        Time.Advance(SettingsViewModel.IntervalInputDelay);
+        await WpfTestApplication.FlushAsync();
+    }
+
+    /// <summary>スクリーン リーダーに知らせる文を記録する。空の文は知らせないため、記録しない。</summary>
     private static List<string?> RecordNotifications(TextBlock element)
     {
         var notified = new List<string?>();
@@ -202,7 +259,6 @@ public sealed class SettingsWindowAccessibilityTests
         {
             if (LiveRegion.GetText(element) is { Length: > 0 } text)
             {
-                Assert.Equal(element.Text, text);
                 notified.Add(text);
             }
         });
@@ -232,6 +288,14 @@ public sealed class SettingsWindowAccessibilityTests
         }
     }
 
+    private static IEnumerable<DependencyObject> FindLogicalAncestors(DependencyObject element)
+    {
+        for (DependencyObject? parent = LogicalTreeHelper.GetParent(element); parent is not null; parent = LogicalTreeHelper.GetParent(parent))
+        {
+            yield return parent;
+        }
+    }
+
     private static Task RunAsync(Action<FrameworkElement, SettingsViewModel> verify) => RunAsync((root, viewModel) =>
     {
         verify(root, viewModel);
@@ -255,13 +319,14 @@ public sealed class SettingsWindowAccessibilityTests
         await verify(root, viewModel);
     });
 
-    internal static SettingsViewModel CreateSettingsViewModel(IWallpaperRotationService? rotation = null)
+    internal static SettingsViewModel CreateSettingsViewModel(
+        IWallpaperRotationService? rotation = null, InMemorySettingsService? settings = null)
     {
         var monitors = Substitute.For<IMonitorService>();
         monitors.GetMonitorsAsync(Arg.Any<CancellationToken>()).Returns([Left, Primary]);
         var scheduler = Substitute.For<IWallpaperScheduler>();
         scheduler.Interval.Returns(TimeSpan.FromMinutes(30));
-        var settings = new InMemorySettingsService(new AppSettings()
+        settings ??= new InMemorySettingsService(new AppSettings()
             .WithMonitor(MonitorSettings.CreateDefault("MON-P").AddFolder(@"C:\Wallpapers").AddTileFolder(3, @"C:\Tile") with
             {
                 Layout = WallpaperLayout.Grid2x2,
@@ -291,6 +356,7 @@ public sealed class SettingsWindowAccessibilityTests
             Substitute.For<IAppearanceService>(),
             lockScreen,
             new InlineUiDispatcher(),
+            Time,
             NullLogger<SettingsViewModel>.Instance);
     }
 }

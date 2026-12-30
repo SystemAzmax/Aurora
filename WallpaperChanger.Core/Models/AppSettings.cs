@@ -167,7 +167,10 @@ public sealed record AppSettings
     /// <summary>読み込んだ設定の不正値を補正する。</summary>
     public AppSettings Normalize() => this with
     {
-        IntervalMinutes = Math.Clamp(IntervalMinutes, MinIntervalMinutes, MaxIntervalMinutes),
+        // 設定ファイルに間隔が書かれていないと 0 になる（SkipConditions の説明を参照）。範囲外の値と違い、既定値にする
+        IntervalMinutes = IntervalMinutes == 0
+            ? DefaultIntervalMinutes
+            : Math.Clamp(IntervalMinutes, MinIntervalMinutes, MaxIntervalMinutes),
         Monitors = [.. (Monitors ?? []).Where(m => !string.IsNullOrWhiteSpace(m?.MonitorId))
             .Select(m => m.Normalize())],
         ExcludedImages = PathList.RemoveBlank(ExcludedImages),

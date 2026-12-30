@@ -329,6 +329,7 @@ internal sealed class ScreenshotMaker(App app, string outDir, bool light, bool e
             Substitute.For<IAppearanceService>(),
             lockScreen,
             new ImmediateDispatcher(),
+            TimeProvider.System,
             NullLogger<SettingsViewModel>.Instance);
 
         var window = new SettingsWindow();

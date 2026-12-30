@@ -406,16 +406,19 @@ public sealed class JsonSettingsServiceTests : IDisposable
         Assert.Equal("{ not json", await File.ReadAllTextAsync(backup, ct));
     }
 
-    [Fact]
-    public async Task 範囲外の間隔は読み込み時に補正される()
+    [Theory]
+    [InlineData("""{ "intervalMinutes": -5 }""", AppSettings.MinIntervalMinutes)]
+    [InlineData("""{ "intervalMinutes": 99999 }""", AppSettings.MaxIntervalMinutes)]
+    [InlineData("""{ "monitors": [] }""", AppSettings.DefaultIntervalMinutes)] // 間隔が書かれていない
+    public async Task 範囲外の間隔は範囲内に直し書かれていなければ既定値にする(string json, int expected)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(_filePath)!);
-        await File.WriteAllTextAsync(_filePath, """{ "intervalMinutes": 0 }""", TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(_filePath, json, TestContext.Current.CancellationToken);
         using JsonSettingsService sut = CreateSut();
 
         await sut.LoadAsync(TestContext.Current.CancellationToken);
 
-        Assert.Equal(AppSettings.MinIntervalMinutes, sut.Current.IntervalMinutes);
+        Assert.Equal(expected, sut.Current.IntervalMinutes);
     }
 
     // ---- 設定の書き出し・読み込み ----

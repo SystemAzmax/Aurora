@@ -273,6 +273,7 @@ public sealed class BindingErrorTests
             Substitute.For<IAppearanceService>(),
             Substitute.For<ILockScreenService>(),
             new InlineUiDispatcher(),
+            TimeProvider.System,
             NullLogger<SettingsViewModel>.Instance);
     }
 }

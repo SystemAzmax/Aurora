@@ -53,6 +53,7 @@ internal sealed class SettingsWindowService(IServiceScopeFactory scopeFactory) :
         window.Language = Localizer.CurrentXmlLanguage;
         window.DataContext = viewModel;
         WindowPlacement.KeepInWorkArea(window);
+        window.Closing += (_, _) => viewModel.ApplyPendingInput();
         return window;
     }
 

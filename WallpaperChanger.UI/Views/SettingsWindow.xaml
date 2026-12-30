@@ -291,10 +291,10 @@
 
                                 <TextBlock Grid.Row="0" Grid.Column="0" Text="{x:Static res:Strings.TileGap}" VerticalAlignment="Center" Margin="0,0,16,0" />
                                 <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal">
-                                    <!-- 動かしている間に何度も合成し直さないよう、止めてから反映する -->
+                                    <!-- 止まってから反映する（SettingsViewModel.TileGapInputDelay） -->
                                     <Slider Width="200" VerticalAlignment="Center" Minimum="0" Maximum="{x:Static vm:SettingsViewModel.MaxTileGap}"
                                             TickFrequency="1" IsSnapToTickEnabled="True" IsMoveToPointEnabled="True"
-                                            Value="{Binding TileGap, Delay=500}"
+                                            Value="{Binding TileGap}"
                                             AutomationProperties.Name="{x:Static res:Strings.TileGap}" />
                                     <TextBlock Text="{Binding TileGapText}" VerticalAlignment="Center" Margin="12,0,0,0" />
                                 </StackPanel>
@@ -386,8 +386,9 @@
                         <TextBlock Text="{x:Static res:Strings.ScheduleTitle}" Style="{StaticResource SectionTitleStyle}" />
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="{x:Static res:Strings.Interval}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                            <!-- 打ち終わってから確かめて保存する（SettingsViewModel.IntervalInputDelay） -->
                             <TextBox Width="88" HorizontalContentAlignment="Right" VerticalAlignment="Center"
-                                     Text="{Binding IntervalText, UpdateSourceTrigger=PropertyChanged, Delay=600}"
+                                     Text="{Binding IntervalText, UpdateSourceTrigger=PropertyChanged}"
                                      AutomationProperties.Name="{x:Static res:Strings.Interval}"
                                      AutomationProperties.HelpText="{x:Static res:Strings.IntervalRange}" />
                             <ComboBox Width="100" Margin="8,0,0,0" VerticalAlignment="Center"
@@ -400,8 +401,8 @@
                         <TextBlock Text="{Binding IntervalError}" Margin="0,6,0,0" TextWrapping="Wrap"
                                    Foreground="{DynamicResource SystemFillColorCriticalBrush}"
                                    Visibility="{Binding HasIntervalError, Converter={StaticResource BooleanToVisibilityConverter}}"
-                                   AutomationProperties.LiveSetting="Polite"
-                                   views:LiveRegion.Text="{Binding Text, RelativeSource={RelativeSource Self}}" />
+                                   AutomationProperties.AutomationId="IntervalError"
+                                   views:LiveRegion.Text="{Binding IntervalError}" />
                         <!-- 自動切り替えを見合わせる条件（手動の切り替えは止めない） -->
                         <CheckBox IsChecked="{Binding SkipWhenFullScreen}" Margin="0,14,0,0"
                                   AutomationProperties.Name="{x:Static res:Strings.SkipWhenFullScreen}"
@@ -672,14 +673,9 @@
                              IsIndeterminate="{Binding IsChangingWallpaper}"
                              AutomationProperties.Name="{x:Static res:Strings.ChangingWallpaper}"
                              Visibility="{Binding IsChangingWallpaper, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                <!-- 操作の結果やエラーは、スクリーン リーダーにも知らせる。切り替えの進み具合と、そのあとに戻る前の結果は知らせない -->
-                <TextBlock VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite">
-                    <views:LiveRegion.Text>
-                        <MultiBinding Converter="{StaticResource DisplayedMessageConverter}">
-                            <Binding Path="StatusMessage" />
-                            <Binding Path="Text" RelativeSource="{RelativeSource Self}" />
-                        </MultiBinding>
-                    </views:LiveRegion.Text>
+                <!-- 操作の結果やエラーは、スクリーン リーダーにも知らせる。切り替えの進み具合は知らせない -->
+                <TextBlock VerticalAlignment="Center" AutomationProperties.AutomationId="OperationStatus"
+                           views:LiveRegion.Text="{Binding StatusMessage}">
                     <TextBlock.Style>
                         <Style TargetType="TextBlock" BasedOn="{StaticResource CaptionTextStyle}">
                             <Setter Property="Text" Value="{Binding StatusMessage}" />
