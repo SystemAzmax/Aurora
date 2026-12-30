@@ -913,12 +913,16 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
             return;
         }
 
-        WallpaperLayout oldLayout = _settingsService.Current.GetMonitor(monitor.Id).Layout;
-        MonitorSettings from = _settingsService.Current.GetMonitor(source.MonitorId);
-
         // 動かしたばかりのマスの間隔も、コピーした設定で置き換わる。あとから保存して、コピーした間隔を変えないようにする
         _tileGapInput.Cancel();
-        await UpdateMonitorSettingsAsync(monitor, m => m.WithSettingsFrom(from));
+
+        // コピー元の設定とコピー先の前のレイアウトは、終わっていない保存があっても新しい値になるよう、更新するときに読む
+        WallpaperLayout oldLayout = default;
+        await UpdateMonitorSettingsAsync(monitor, (settings, m) =>
+        {
+            oldLayout = m.Layout;
+            return m.WithSettingsFrom(settings.GetMonitor(source.MonitorId));
+        });
         string copied = Localizer.Format(Strings.SettingsCopiedFormat, source.Name, monitor.DisplayName);
         ShowInfo(copied);
 
@@ -976,9 +980,8 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     {
         if (!_isLoading && SelectedMonitor is { } monitor)
         {
-            _ = ExecuteSafelyAsync(Strings.OperationSaveIncludeSubfolders, () => IsSpanMonitor(monitor.Id)
-                ? UpdateSpanSettingsAsync(s => s with { IncludeSubfolders = value })
-                : UpdateMonitorSettingsAsync(monitor, m => m with { IncludeSubfolders = value }));
+            _ = ExecuteSafelyAsync(Strings.OperationSaveIncludeSubfolders, () => UpdateMonitorOrSpanSettingsAsync(
+                monitor, m => m with { IncludeSubfolders = value }, s => s with { IncludeSubfolders = value }));
         }
     }
 
@@ -986,9 +989,8 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     {
         if (!_isLoading && SelectedMonitor is { } monitor)
         {
-            _ = ExecuteSafelyAsync(Strings.OperationSaveSelectionMode, () => IsSpanMonitor(monitor.Id)
-                ? UpdateSpanSettingsAsync(s => s with { SelectionMode = value })
-                : UpdateMonitorSettingsAsync(monitor, m => m with { SelectionMode = value }));
+            _ = ExecuteSafelyAsync(Strings.OperationSaveSelectionMode, () => UpdateMonitorOrSpanSettingsAsync(
+                monitor, m => m with { SelectionMode = value }, s => s with { SelectionMode = value }));
         }
     }
 
@@ -1657,25 +1659,61 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     private string DescribeTarget(MonitorItemViewModel monitor) =>
         IsSpanMonitor(monitor.Id) ? Strings.SpanTargetName : monitor.DisplayName;
 
-    private async Task UpdateMonitorSettingsAsync(MonitorItemViewModel monitor, Func<MonitorSettings, MonitorSettings> update)
+    private Task UpdateMonitorSettingsAsync(MonitorItemViewModel monitor, Func<MonitorSettings, MonitorSettings> update) =>
+        UpdateMonitorSettingsAsync(monitor, (_, m) => update(m));
+
+    /// <summary>モニターの設定を変えて、画面に反映する。<paramref name="update"/> には、更新するときの設定全体と、そのモニターの設定を渡す。</summary>
+    private async Task UpdateMonitorSettingsAsync(MonitorItemViewModel monitor, Func<AppSettings, MonitorSettings, MonitorSettings> update)
+    {
+        await SaveMonitorSettingsAsync(s => WithMonitorSettings(s, monitor, update(s, s.GetMonitor(monitor.Id))));
+        if (IsSelected(monitor))
+        {
+            LoadMonitorSettings(SelectedMonitor);
+        }
+    }
+
+    /// <summary>
+    /// サブフォルダの検索と選び方のように、スパンではスパンで共通の設定を、ほかのレイアウトではモニターの設定を使う項目を変えて、画面に反映する。
+    /// 表示レイアウトの保存が終わる前に変えることもあるため、どちらを変えるかは、前の保存が終わったあとの、更新するときの設定で決める。
+    /// </summary>
+    private async Task UpdateMonitorOrSpanSettingsAsync(
+        MonitorItemViewModel monitor, Func<MonitorSettings, MonitorSettings> updateMonitor, Func<SpanSettings, SpanSettings> updateSpan)
+    {
+        bool isSpan = false;
+        await SaveMonitorSettingsAsync(s =>
+        {
+            MonitorSettings settings = s.GetMonitor(monitor.Id);
+            isSpan = settings.Layout == WallpaperLayout.Span;
+            return isSpan ? s with { Span = updateSpan(s.Span) } : WithMonitorSettings(s, monitor, updateMonitor(settings));
+        });
+
+        // スパンで共通の設定は、保存している間に別のモニターを選んでいても、その画面に表示していることがある
+        if (isSpan || IsSelected(monitor))
+        {
+            LoadMonitorSettings(SelectedMonitor);
+        }
+    }
+
+    /// <summary>接続していないときにも設定画面でどのモニターか分かるよう、名前も記録する。</summary>
+    private static AppSettings WithMonitorSettings(AppSettings settings, MonitorItemViewModel monitor, MonitorSettings updated) =>
+        settings.WithMonitor(updated with { DisplayName = monitor.DisplayName });
+
+    private async Task SaveMonitorSettingsAsync(Func<AppSettings, AppSettings> update)
     {
         _pendingMonitorSaves++;
         try
         {
-            // 接続していないときにも設定画面でどのモニターか分かるよう、名前も記録する
-            await _settingsService.UpdateAsync(s => s.WithMonitor(update(s.GetMonitor(monitor.Id)) with { DisplayName = monitor.DisplayName }));
+            await _settingsService.UpdateAsync(update);
         }
         finally
         {
             _pendingMonitorSaves--;
         }
-
-        // 保存している間にモニターの一覧を作り直すと、同じモニターでも別のオブジェクトになるため、ID で比べる
-        if (string.Equals(SelectedMonitor?.Id, monitor.Id, StringComparison.OrdinalIgnoreCase))
-        {
-            LoadMonitorSettings(SelectedMonitor);
-        }
     }
+
+    /// <summary>選択中のモニターか。保存している間にモニターの一覧を作り直すと、同じモニターでも別のオブジェクトになるため、ID で比べる。</summary>
+    private bool IsSelected(MonitorItemViewModel monitor) =>
+        string.Equals(SelectedMonitor?.Id, monitor.Id, StringComparison.OrdinalIgnoreCase);
 
     private async Task RefreshPreviewAsync()
     {

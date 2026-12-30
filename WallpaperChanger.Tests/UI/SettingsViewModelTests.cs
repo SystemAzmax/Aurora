@@ -140,6 +140,50 @@ public sealed class SettingsViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task コピー元のマスの間隔の保存が終わる前にコピーしても新しい間隔をコピーする()
+    {
+        await InitializeWithCopySourceAsync(TileStyle.DefaultGap);
+        _sut.SelectedMonitor = _sut.Monitors.Single(m => m.Id == "MON-L");
+
+        await CompleteTwoSavesAsync(firstSaveFails: false, () =>
+        {
+            // 別のモニターを選ぶと、動かした間隔の保存が始まる
+            _sut.TileGap = 20;
+            _sut.SelectedMonitor = _sut.Monitors.Single(m => m.Id == "MON-P");
+            _sut.SelectedCopySource = _sut.CopySources.Single(c => c.MonitorId == "MON-L");
+            _sut.CopySettingsCommand.Execute(null);
+        }, () => _sut.StatusMessage == "1. Left の設定を Primary にコピーしました。");
+
+        Assert.Equal(20, _settings.Current.GetMonitor("MON-L").TileStyle.Gap);
+        Assert.Equal(20, _settings.Current.GetMonitor("MON-P").TileStyle.Gap);
+        Assert.Equal(20, _sut.TileGap);
+    }
+
+    [Fact]
+    public async Task スパンに変えた保存が終わる前にコピーしてスパンから外れても残りのスパンのモニターを作り直す()
+    {
+        _rotation.ReapplyAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Changed(Left, Primary));
+        await _settings.UpdateAsync(s => s
+            .WithMonitor(s.GetMonitor("MON-L") with { Layout = WallpaperLayout.Span })
+            .WithMonitor(MonitorSettings.CreateDefault("MON-OLD").AddFolder(@"C:\Old") with { DisplayName = "Old Monitor" }) with
+        {
+            Span = new SpanSettings().AddFolder(@"D:\Panorama"),
+        }, TestContext.Current.CancellationToken);
+        await _sut.InitializeCommand.ExecuteAsync(null);
+        _sut.SelectedCopySource = _sut.CopySources.Single(c => c.MonitorId == "MON-OLD");
+
+        await CompleteTwoSavesAsync(firstSaveFails: false, () =>
+        {
+            _sut.IsSpanLayout = true;
+            _sut.CopySettingsCommand.Execute(null);
+        }, () => _sut.StatusMessage == "Old Monitor の設定を Primary にコピーしました。");
+
+        Assert.Equal(WallpaperLayout.SingleImage, _settings.Current.GetMonitor("MON-P").Layout);
+        await _rotation.Received(1).ReapplyAsync("MON-P", Arg.Any<CancellationToken>()); // スパンに加わったとき
+        await _rotation.Received(1).ReapplyAsync("MON-L", Arg.Any<CancellationToken>()); // コピーでスパンから外れたとき
+    }
+
+    [Fact]
     public async Task 設定を変えるとモニターの名前も記録する()
     {
         await _sut.InitializeCommand.ExecuteAsync(null);
@@ -966,7 +1010,7 @@ public sealed class SettingsViewModelTests : IDisposable
         {
             EnterInterval("45");
             EnterInterval("30");
-        }, "切り替え間隔を 30 分 に変更しました。");
+        }, () => _sut.StatusMessage == "切り替え間隔を 30 分 に変更しました。");
 
         Assert.Equal(30, _settings.Current.IntervalMinutes);
         Assert.False(_sut.HasIntervalError);
@@ -1091,6 +1135,68 @@ public sealed class SettingsViewModelTests : IDisposable
         _sut.SelectedFolder = @"D:\Panorama";
         await _sut.RemoveFolderCommand.ExecuteAsync(null);
         Assert.Empty(_settings.Current.Span.Folders);
+    }
+
+    [Theory]
+    [InlineData(WallpaperLayout.SingleImage, WallpaperLayout.Span, false)]
+    [InlineData(WallpaperLayout.Span, WallpaperLayout.SingleImage, false)]
+    [InlineData(WallpaperLayout.SingleImage, WallpaperLayout.Span, true)] // 保存に失敗すると、前のレイアウトのまま
+    [InlineData(WallpaperLayout.Span, WallpaperLayout.SingleImage, true)]
+    public async Task レイアウトの保存が終わる前に変えたサブフォルダの検索は保存されたレイアウトで使う設定に保存する(
+        WallpaperLayout from, WallpaperLayout to, bool layoutSaveFails)
+    {
+        await InitializeWithLayoutAsync(from);
+
+        await CompleteTwoSavesAsync(layoutSaveFails, () =>
+        {
+            _sut.Layout = to;
+            _sut.IncludeSubfolders = true;
+        }, () => _sut.IncludeSubfolders && _sut.Layout == _settings.Current.GetMonitor("MON-P").Layout);
+
+        bool isSpan = (layoutSaveFails ? from : to) == WallpaperLayout.Span;
+        Assert.Equal(isSpan, _sut.IsSpanLayout);
+        Assert.Equal(isSpan, _settings.Current.Span.IncludeSubfolders);
+        Assert.Equal(!isSpan, _settings.Current.GetMonitor("MON-P").IncludeSubfolders);
+    }
+
+    [Theory]
+    [InlineData(WallpaperLayout.SingleImage, WallpaperLayout.Span, false)]
+    [InlineData(WallpaperLayout.Span, WallpaperLayout.SingleImage, false)]
+    [InlineData(WallpaperLayout.SingleImage, WallpaperLayout.Span, true)]
+    [InlineData(WallpaperLayout.Span, WallpaperLayout.SingleImage, true)]
+    public async Task レイアウトの保存が終わる前に変えた選び方は保存されたレイアウトで使う設定に保存する(
+        WallpaperLayout from, WallpaperLayout to, bool layoutSaveFails)
+    {
+        await InitializeWithLayoutAsync(from);
+
+        await CompleteTwoSavesAsync(layoutSaveFails, () =>
+        {
+            _sut.Layout = to;
+            _sut.SelectionMode = ImageSelectionMode.Random;
+        }, () => _sut.SelectionMode == ImageSelectionMode.Random && _sut.Layout == _settings.Current.GetMonitor("MON-P").Layout);
+
+        bool isSpan = (layoutSaveFails ? from : to) == WallpaperLayout.Span;
+        Assert.Equal(isSpan, _sut.IsSpanLayout);
+        Assert.Equal(isSpan, _settings.Current.Span.SelectionMode == ImageSelectionMode.Random);
+        Assert.Equal(!isSpan, _settings.Current.GetMonitor("MON-P").SelectionMode == ImageSelectionMode.Random);
+    }
+
+    [Fact]
+    public async Task スパンで共通の設定を保存している間に選んだスパンのモニターにも新しい設定を表示する()
+    {
+        await _settings.UpdateAsync(
+            s => s.WithMonitor(s.GetMonitor("MON-L") with { Layout = WallpaperLayout.Span }), TestContext.Current.CancellationToken);
+        await InitializeWithLayoutAsync(WallpaperLayout.Span);
+        var saving = new TaskCompletionSource();
+        _settings.BeforeUpdate = () => saving.Task;
+
+        _sut.IncludeSubfolders = true;
+        _sut.SelectedMonitor = _sut.Monitors.Single(m => m.Id == "MON-L");
+        Assert.False(_sut.IncludeSubfolders); // 保存が終わるまでは前の設定
+        saving.SetResult();
+
+        await WaitUntilAsync(() => _sut.IncludeSubfolders);
+        Assert.True(_settings.Current.Span.IncludeSubfolders);
     }
 
     [Fact]
@@ -1291,7 +1397,7 @@ public sealed class SettingsViewModelTests : IDisposable
         {
             MoveTileGap(20);
             MoveTileGap(TileStyle.DefaultGap);
-        }, $"マスの間隔を {TileStyle.DefaultGap} px に変更しました。");
+        }, () => _sut.StatusMessage == $"マスの間隔を {TileStyle.DefaultGap} px に変更しました。");
 
         Assert.Equal(TileStyle.DefaultGap, _settings.Current.GetMonitor("MON-P").TileStyle.Gap);
         Assert.Equal(TileStyle.DefaultGap, _sut.TileGap);
@@ -1673,8 +1779,19 @@ public sealed class SettingsViewModelTests : IDisposable
         return _settings.UpdateCount;
     }
 
-    /// <summary>2 回の保存を始める操作をしてから、始めた順に保存を終わらせる。最後の保存の結果が出るまで待つ。</summary>
-    private async Task CompleteTwoSavesAsync(bool firstSaveFails, Action startSaves, string lastMessage)
+    /// <summary>MON-P のレイアウトを指定し、モニターの設定とスパンで共通の設定の両方で、サブフォルダの検索なし、順送りにして始める。</summary>
+    private async Task InitializeWithLayoutAsync(WallpaperLayout layout)
+    {
+        await _settings.UpdateAsync(s => s.WithMonitor(s.GetMonitor("MON-P") with { Layout = layout }) with
+        {
+            Span = new SpanSettings { IncludeSubfolders = false, SelectionMode = ImageSelectionMode.Sequential },
+        }, TestContext.Current.CancellationToken);
+        await _sut.InitializeCommand.ExecuteAsync(null);
+        Assert.Equal((layout, false, ImageSelectionMode.Sequential), (_sut.Layout, _sut.IncludeSubfolders, _sut.SelectionMode));
+    }
+
+    /// <summary>2 回の保存を始める操作をしてから、始めた順に保存を終わらせる。最後の保存の結果が画面に出るまで待つ。</summary>
+    private async Task CompleteTwoSavesAsync(bool firstSaveFails, Action startSaves, Func<bool> isLastResultShown)
     {
         var first = new TaskCompletionSource();
         var second = new TaskCompletionSource();
@@ -1696,7 +1813,7 @@ public sealed class SettingsViewModelTests : IDisposable
         }
 
         second.SetResult();
-        await WaitUntilAsync(() => _sut.StatusMessage == lastMessage);
+        await WaitUntilAsync(isLastResultShown);
         _settings.BeforeUpdate = null;
     }
 
