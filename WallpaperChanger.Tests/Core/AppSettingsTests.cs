@@ -279,6 +279,50 @@ public class AppSettingsTests
         Assert.Equal([@"C:\a.jpg"], settings.ExcludedImages);
     }
 
+    [Fact]
+    public void Normalizeはモニターの範囲外のレイアウトと選び方を既定値にする()
+    {
+        MonitorSettings monitor = new AppSettings()
+            .WithMonitor(MonitorSettings.CreateDefault("M") with { Layout = (WallpaperLayout)7, SelectionMode = (ImageSelectionMode)5 })
+            .Normalize()
+            .GetMonitor("M");
+
+        Assert.Equal(WallpaperLayout.SingleImage, monitor.Layout);
+        Assert.Equal(ImageSelectionMode.Random, monitor.SelectionMode);
+
+        // 正しい値は変えない
+        monitor = new AppSettings()
+            .WithMonitor(MonitorSettings.CreateDefault("M") with { Layout = WallpaperLayout.Grid4x4, SelectionMode = ImageSelectionMode.Sequential })
+            .Normalize()
+            .GetMonitor("M");
+        Assert.Equal(WallpaperLayout.Grid4x4, monitor.Layout);
+        Assert.Equal(ImageSelectionMode.Sequential, monitor.SelectionMode);
+    }
+
+    [Fact]
+    public void Normalizeはフォルダの一覧の空の値を除く()
+    {
+        AppSettings settings = new AppSettings { Span = new SpanSettings { Folders = [null!, @"C:\span"] } }
+            .WithMonitor(MonitorSettings.CreateDefault("M") with
+            {
+                Folders = [@"C:\a", null!, " "],
+                Tiles = [new TileSettings { Folders = [null!, @"C:\tile"] }],
+            })
+            .Normalize();
+
+        Assert.Equal([@"C:\a"], settings.GetMonitor("M").Folders);
+        Assert.Equal([@"C:\tile"], settings.GetMonitor("M").Tiles[0].Folders);
+        Assert.Equal([@"C:\span"], settings.Span.Folders);
+    }
+
+    [Fact]
+    public void Normalizeはモニターの一覧のnullを除く()
+    {
+        AppSettings settings = new AppSettings { Monitors = [null!, MonitorSettings.CreateDefault("M")] }.Normalize();
+
+        Assert.Equal("M", Assert.Single(settings.Monitors).MonitorId);
+    }
+
     // ---- スパン ----
 
     [Fact]

@@ -32,6 +32,9 @@ public sealed record TileColorOption(string DisplayName, int Rgb)
         }
     }
 
+    /// <summary>スクリーン リーダーが読み上げる、項目の名前。</summary>
+    public override string ToString() => DisplayName;
+
     /// <summary>
     /// 指定の色を含む選択肢の一覧。用意した色でなければ（設定ファイルを直接書き換えた場合など）、その色を末尾に加える。
     /// </summary>

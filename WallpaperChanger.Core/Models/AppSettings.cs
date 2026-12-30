@@ -168,9 +168,9 @@ public sealed record AppSettings
     public AppSettings Normalize() => this with
     {
         IntervalMinutes = Math.Clamp(IntervalMinutes, MinIntervalMinutes, MaxIntervalMinutes),
-        Monitors = [.. (Monitors ?? []).Where(m => !string.IsNullOrWhiteSpace(m.MonitorId))
+        Monitors = [.. (Monitors ?? []).Where(m => !string.IsNullOrWhiteSpace(m?.MonitorId))
             .Select(m => m.Normalize())],
-        ExcludedImages = [.. (ExcludedImages ?? []).Where(p => !string.IsNullOrWhiteSpace(p))],
+        ExcludedImages = PathList.RemoveBlank(ExcludedImages),
         Span = (Span ?? new SpanSettings()).Normalize(),
         SkipConditions = SkipConditions ?? new SkipConditions(),
         Language = Enum.IsDefined(Language) ? Language : AppLanguage.System,

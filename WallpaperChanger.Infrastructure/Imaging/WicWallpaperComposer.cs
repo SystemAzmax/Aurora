@@ -1,4 +1,5 @@
 ﻿using System.Runtime.ExceptionServices;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Windows;
@@ -337,9 +338,10 @@ internal sealed partial class WicWallpaperComposer : IWallpaperComposer
             // 理由とパスを含むメッセージのまま送出する
             throw;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException
-                                       or FileFormatException or ArgumentException or InvalidOperationException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or FileFormatException
+                                       or COMException or ArgumentException or InvalidOperationException or OverflowException)
         {
+            // 壊れた画像や細工された画像では、WIC が COMException などを投げることがある（ImagePreviewLoader と同じ種類を捕まえる）。
             // どの画像が原因かを呼び出し元（ログ・通知）で分かるようにして送出する
             throw new InvalidOperationException(InfrastructureLocalization.Format(Strings.ImageUnreadable, imagePath), ex);
         }
@@ -352,8 +354,9 @@ internal sealed partial class WicWallpaperComposer : IWallpaperComposer
     {
         Directory.CreateDirectory(_options.OutputDirectory);
 
-        // 同じパスに上書きすると Windows が壁紙を更新しないことがあるため、毎回別名で保存する
-        string timestamp = _timeProvider.GetLocalNow().ToString("yyyyMMdd-HHmmss-fff", System.Globalization.CultureInfo.InvariantCulture);
+        // 同じパスに上書きすると Windows が壁紙を更新しないことがあるため、毎回別名で保存する。
+        // 地方時では、夏時間の終わりなどで時計が戻ると前と同じ名前になることがあるため、UTC で名前を付ける
+        string timestamp = _timeProvider.GetUtcNow().ToString("yyyyMMdd-HHmmss-fff", System.Globalization.CultureInfo.InvariantCulture);
         string outputPath = Path.Combine(_options.OutputDirectory, $"{GetMonitorKey(monitorId)}_{timestamp}.jpg");
         string tempPath = outputPath + ".tmp";
 
@@ -384,7 +387,9 @@ internal sealed partial class WicWallpaperComposer : IWallpaperComposer
         IEnumerable<FileInfo> oldFiles = new DirectoryInfo(_options.OutputDirectory)
             .EnumerateFiles($"{GetMonitorKey(monitorId)}_*.jpg")
             .Where(f => !string.Equals(f.FullName, currentPath, StringComparison.OrdinalIgnoreCase))
-            .OrderByDescending(f => f.Name, StringComparer.Ordinal)
+            // 1.2.0 までの合成画像は名前が地方時のため、名前の順では新しい順にならない
+            .OrderByDescending(f => f.LastWriteTimeUtc)
+            .ThenByDescending(f => f.Name, StringComparer.Ordinal)
             .Skip(keep - 1);
 
         foreach (FileInfo file in oldFiles)

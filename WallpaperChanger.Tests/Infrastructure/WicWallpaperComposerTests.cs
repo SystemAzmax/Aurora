@@ -437,6 +437,33 @@ public sealed class WicWallpaperComposerTests : IDisposable
     }
 
     [Fact]
+    public async Task 名前の時刻が新しい前の版の合成画像があっても更新日時の古いものから削除する()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        string red = CreateImage("red.png", 64, 64, Colors.Red, new PngBitmapEncoder());
+        WicWallpaperComposer sut = CreateSut();
+        var request = new WallpaperCompositionRequest("MON1", [red], 2, 2, 100, 100);
+
+        // 1.2.0 までは地方時で名前を付けていたため、日本では UTC より 9 時間先の名前が残っている
+        string first = await sut.ComposeAsync(request, ct);
+        string key = Path.GetFileName(first).Split('_')[0];
+        string[] legacy = ["20991231-000000-000", "20991231-000001-000", "20991231-000002-000"];
+        for (int i = 0; i < legacy.Length; i++)
+        {
+            string path = Path.Combine(_outputDirectory, $"{key}_{legacy[i]}.jpg");
+            File.Copy(first, path);
+            File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddHours(i - 10));
+        }
+
+        _time.Advance(TimeSpan.FromSeconds(1));
+        string second = await sut.ComposeAsync(request, ct);
+        _time.Advance(TimeSpan.FromSeconds(1));
+        string third = await sut.ComposeAsync(request, ct);
+
+        Assert.Equal(new[] { first, second, third }.Order(), Directory.GetFiles(_outputDirectory, "*.jpg").Order());
+    }
+
+    [Fact]
     public async Task 別のモニターの合成画像は削除しない()
     {
         string red = CreateImage("red.png", 64, 64, Colors.Red, new PngBitmapEncoder());
@@ -509,7 +536,7 @@ public sealed class WicWallpaperComposerTests : IDisposable
         // 保存先のファイル名と同じ名前のフォルダを置き、一時ファイルを置き換えられないようにする
         _time.Advance(TimeSpan.FromSeconds(1));
         string next = Path.Combine(_outputDirectory, Path.GetFileName(first).Split('_')[0] + "_"
-            + _time.GetLocalNow().ToString("yyyyMMdd-HHmmss-fff", System.Globalization.CultureInfo.InvariantCulture) + ".jpg");
+            + _time.GetUtcNow().ToString("yyyyMMdd-HHmmss-fff", System.Globalization.CultureInfo.InvariantCulture) + ".jpg");
         Directory.CreateDirectory(next);
 
         await Assert.ThrowsAnyAsync<Exception>(() => sut.ComposeAsync(new("MON1", [red], 2, 2, 100, 100), ct));

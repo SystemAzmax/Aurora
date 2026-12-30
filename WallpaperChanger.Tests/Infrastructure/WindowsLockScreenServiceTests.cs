@@ -1,6 +1,7 @@
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using WallpaperChanger.Infrastructure.Imaging;
 using WallpaperChanger.Infrastructure.LockScreen;
@@ -79,6 +80,48 @@ public sealed class WindowsLockScreenServiceTests : IDisposable
         Assert.Equal(ExifOrientation.Normal, ExifOrientation.Read(frame));
     }
 
+    [Theory]
+    [InlineData("large.jpg")] // そのままコピーする形式
+    [InlineData("large.tif")] // JPEG に変換する形式
+    public async Task ピクセル数が上限を超える画像は設定しない(string name)
+    {
+        string source = CreateImage(name, name.EndsWith(".jpg", StringComparison.Ordinal) ? new JpegBitmapEncoder() : new TiffBitmapEncoder());
+        WindowsLockScreenService sut = CreateSut(limits: new ImageSourceLimits { MaxPixelCount = (40 * 30) - 1 });
+
+        await Assert.ThrowsAsync<ImageTooLargeException>(() => sut.SetImageAsync(source, TestContext.Current.CancellationToken));
+
+        Assert.Empty(_applied);
+        Assert.Empty(Directory.GetFiles(OutputDirectory));
+    }
+
+    [Theory]
+    [InlineData("large.jpg")]
+    [InlineData("large.tif")]
+    public async Task ファイルの大きさが上限を超える画像は設定しない(string name)
+    {
+        string source = CreateImage(name, name.EndsWith(".jpg", StringComparison.Ordinal) ? new JpegBitmapEncoder() : new TiffBitmapEncoder());
+        WindowsLockScreenService sut = CreateSut(limits: new ImageSourceLimits { MaxFileBytes = new FileInfo(source).Length - 1 });
+
+        await Assert.ThrowsAsync<ImageTooLargeException>(() => sut.SetImageAsync(source, TestContext.Current.CancellationToken));
+
+        Assert.Empty(_applied);
+        Assert.Empty(Directory.GetFiles(OutputDirectory));
+    }
+
+    [Theory]
+    [InlineData(WindowsLockScreenService.MaxConvertedLongSide * 2, 20, WindowsLockScreenService.MaxConvertedLongSide, 10)]
+    [InlineData(20, WindowsLockScreenService.MaxConvertedLongSide * 2, 10, WindowsLockScreenService.MaxConvertedLongSide)]
+    public async Task JPEGに変換するときは大きすぎる画像を縮める(int width, int height, int expectedWidth, int expectedHeight)
+    {
+        string source = CreateImage("huge.tif", new TiffBitmapEncoder(), width, height);
+
+        await CreateSut().SetImageAsync(source, TestContext.Current.CancellationToken);
+
+        BitmapFrame frame = BitmapDecoder.Create(
+            new Uri(Assert.Single(_applied)), BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames[0];
+        Assert.Equal((expectedWidth, expectedHeight), (frame.PixelWidth, frame.PixelHeight));
+    }
+
     [Fact]
     public async Task コピーの名前は地方時ではなくUTCの時刻で付ける()
     {
@@ -140,13 +183,14 @@ public sealed class WindowsLockScreenServiceTests : IDisposable
             OutputDirectory,
             () => throw new InvalidOperationException("not available"),
             _ => Task.FromResult(true),
+            Options.Create(new ImageSourceLimits()),
             _time,
             NullLogger<WindowsLockScreenService>.Instance);
 
         Assert.False(sut.IsSupported);
     }
 
-    private WindowsLockScreenService CreateSut(bool isSupported = true) => new(
+    private WindowsLockScreenService CreateSut(bool isSupported = true, ImageSourceLimits? limits = null) => new(
         OutputDirectory,
         () => isSupported,
         path =>
@@ -154,15 +198,14 @@ public sealed class WindowsLockScreenServiceTests : IDisposable
             _applied.Add(path);
             return Task.FromResult(_accept);
         },
+        Options.Create(limits ?? new ImageSourceLimits()),
         _time,
         NullLogger<WindowsLockScreenService>.Instance);
 
-    private string CreateImage(string name, BitmapEncoder encoder)
+    private string CreateImage(string name, BitmapEncoder encoder, int width = 40, int height = 30)
     {
-        const int Width = 40;
-        const int Height = 30;
-        byte[] pixels = new byte[Width * Height * 4];
-        BitmapSource bitmap = BitmapSource.Create(Width, Height, 96, 96, PixelFormats.Bgr32, null, pixels, Width * 4);
+        byte[] pixels = new byte[width * height * 4];
+        BitmapSource bitmap = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgr32, null, pixels, width * 4);
         string path = Path.Combine(_temp.Path, name);
         encoder.Frames.Add(BitmapFrame.Create(bitmap));
         using var stream = File.Create(path);

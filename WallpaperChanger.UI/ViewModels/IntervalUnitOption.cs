@@ -13,6 +13,9 @@ public sealed record IntervalUnitOption(string DisplayName, int MinutesPerUnit)
 
     public static IReadOnlyList<IntervalUnitOption> All { get; } = [Minutes, Hours];
 
+    /// <summary>スクリーン リーダーが読み上げる、項目の名前。</summary>
+    public override string ToString() => DisplayName;
+
     /// <summary>分数を「値 + 単位」に分解する。60 で割り切れる場合は時間単位にする。</summary>
     public static (int Value, IntervalUnitOption Unit) FromMinutes(int minutes) =>
         minutes % Hours.MinutesPerUnit == 0

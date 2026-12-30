@@ -456,7 +456,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
     // ---- 起動 ----
 
-    /// <summary>Windows へのサインイン時に自動起動するか（レジストリの登録状態を表示・変更する）。</summary>
+    /// <summary>Windows へのサインイン時に自動起動するか（スタートアップ タスクの状態を表示・変更する）。</summary>
     [ObservableProperty]
     public partial bool StartWithWindows { get; set; }
 

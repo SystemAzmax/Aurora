@@ -12,4 +12,7 @@ public sealed record MonitorCopySourceViewModel(string MonitorId, string Name, b
 {
     /// <summary>一覧に表示する文言。</summary>
     public string Label => IsConnected ? Name : Localizer.Format(Strings.MonitorDisconnectedFormat, Name);
+
+    /// <summary>スクリーン リーダーが読み上げる、項目の名前。</summary>
+    public override string ToString() => Label;
 }

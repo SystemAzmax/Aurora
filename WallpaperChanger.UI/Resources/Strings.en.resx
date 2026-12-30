@@ -213,6 +213,9 @@
   <data name="IntervalUnitMinutes" xml:space="preserve">
     <value>min</value>
   </data>
+  <data name="IntervalUnitName" xml:space="preserve">
+    <value>Interval unit</value>
+  </data>
   <data name="LayoutChangedGrid2x2" xml:space="preserve">
     <value>Switched to 2 × 2 tiles.</value>
   </data>
@@ -725,6 +728,9 @@
   </data>
   <data name="TileGap" xml:space="preserve">
     <value>Spacing</value>
+  </data>
+  <data name="TileListName" xml:space="preserve">
+    <value>Position to set folders for</value>
   </data>
   <data name="TileGapChangedFormat" xml:space="preserve">
     <value>Changed the tile spacing to {0} px.</value>

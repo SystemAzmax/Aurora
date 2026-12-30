@@ -17,6 +17,9 @@ public sealed record LanguageOption(AppLanguage Language, string DisplayName)
         new(AppLanguage.English, AppAppearance.ENGLISH_NAME),
     ];
 
+    /// <summary>スクリーン リーダーが読み上げる、項目の名前。</summary>
+    public override string ToString() => DisplayName;
+
     /// <summary>設定の値に当たる選択肢。</summary>
     public static LanguageOption From(AppLanguage language) => All.FirstOrDefault(o => o.Language == language) ?? All[0];
 }

@@ -115,7 +115,7 @@ Use "Previous wallpaper" and "Next wallpaper" to change the wallpaper of that mo
 
 The two waiting options are on by default. Manual changes, such as "Next wallpaper", happen right away even when they are on.
 
-"Also use the main display's wallpaper for the lock screen" is available only in the Microsoft Store version. When it is on, starting with the next wallpaper change, the lock screen shows the wallpaper of the main display (for tiles and other layouts, the combined image). While the wallpaper is hidden, the lock screen doesn't change either.
+When "Also use the main display's wallpaper for the lock screen" is on, starting with the next wallpaper change, the lock screen shows the wallpaper of the main display (for tiles and other layouts, the combined image). While the wallpaper is hidden, the lock screen doesn't change either.
 
 > **Note**: Turning this on replaces your previous lock screen (an image you chose, or Windows spotlight). Turning it off again doesn't bring it back from this app. To restore it, choose it again in Windows Settings > Personalization > Lock screen.
 
@@ -166,6 +166,7 @@ Export your settings to a file to import them on another PC or after reinstallin
   If the file includes network folders (such as `\\server\share`), the confirmation lists them with a warning.
   Windows may send your sign-in credentials to a server when the app accesses its folder, so if someone else gave you the file, check that you know every server.
 - "Start automatically with Windows" and the wallpaper history (images you can go back to with "Previous wallpaper") are not included.
+- Importing doesn't change "Also use the main display's wallpaper for the lock screen" or whether the wallpaper is hidden. They stay as they are on this PC.
 - If your monitors are different from when you exported, settings are applied automatically to monitors of the same model.
   Settings for the other monitors can be used with "Copy settings from another monitor".
 

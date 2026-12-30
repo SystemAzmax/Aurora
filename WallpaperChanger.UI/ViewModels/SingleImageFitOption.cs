@@ -21,6 +21,9 @@ public sealed record SingleImageFitOption(string DisplayName, string Description
         new(Strings.SingleImageFitCenter, Strings.SingleImageFitCenterDescription, ImageFit.Center),
     ];
 
+    /// <summary>スクリーン リーダーが読み上げる、項目の名前。</summary>
+    public override string ToString() => DisplayName;
+
     /// <summary>設定の値に当たる選択肢。</summary>
     public static SingleImageFitOption From(ImageFit? fit) => All.FirstOrDefault(o => o.Fit == fit) ?? Windows;
 }

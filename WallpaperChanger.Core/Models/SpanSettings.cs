@@ -27,7 +27,7 @@ public sealed record SpanSettings
     /// <summary>読み込んだ設定の null と範囲外の値を補正する。</summary>
     internal SpanSettings Normalize() => this with
     {
-        Folders = Folders ?? [],
+        Folders = PathList.RemoveBlank(Folders),
         SelectionMode = Enum.IsDefined(SelectionMode) ? SelectionMode : ImageSelectionMode.Random,
         Fit = Fit is ImageFit.Fill or ImageFit.Fit ? Fit : ImageFit.Fill,
     };

@@ -130,9 +130,11 @@ public sealed record MonitorSettings
     /// <summary>読み込んだ設定の null と範囲外の値を補正する。</summary>
     internal MonitorSettings Normalize() => this with
     {
-        Folders = Folders ?? [],
+        Folders = PathList.RemoveBlank(Folders),
+        SelectionMode = Enum.IsDefined(SelectionMode) ? SelectionMode : ImageSelectionMode.Random,
+        Layout = Enum.IsDefined(Layout) ? Layout : WallpaperLayout.SingleImage,
         SingleImageFit = SingleImageFit is { } fit && !Enum.IsDefined(fit) ? null : SingleImageFit,
         TileStyle = (TileStyle ?? new TileStyle()).Normalize(),
-        Tiles = [.. (Tiles ?? []).Select(t => (t ?? new TileSettings()) with { Folders = t?.Folders ?? [] })],
+        Tiles = [.. (Tiles ?? []).Select(t => (t ?? new TileSettings()) with { Folders = PathList.RemoveBlank(t?.Folders) })],
     };
 }

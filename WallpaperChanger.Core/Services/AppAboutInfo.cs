@@ -7,7 +7,7 @@ namespace WallpaperChanger.Core.Services;
 /// </summary>
 /// <remarks>
 /// StoreReleaseKit のひな形をもとにしている。このアプリは英語でも表示するため、
-/// バージョンの行の書式を渡せるようにした。配布はストア版だけのため、ひな形にある版の種類は表示しない。
+/// バージョンの行の書式を渡せるようにした。版の種類（ストア版 / exe 版）は、StoreReleaseKit の決まりのとおり記載しない。
 /// </remarks>
 public static class AppAboutInfo
 {

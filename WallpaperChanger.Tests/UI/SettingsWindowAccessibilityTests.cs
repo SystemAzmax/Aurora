@@ -1,0 +1,151 @@
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Automation.Peers;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using Microsoft.Extensions.Logging.Abstractions;
+using NSubstitute;
+using WallpaperChanger.Core.Interfaces;
+using WallpaperChanger.Core.Models;
+using WallpaperChanger.Tests.Fakes;
+using WallpaperChanger.UI.Resources;
+using WallpaperChanger.UI.Services;
+using WallpaperChanger.UI.ViewModels;
+using WallpaperChanger.UI.Views;
+
+namespace WallpaperChanger.Tests.UI;
+
+/// <summary>
+/// 設定画面の部品と一覧の項目に、スクリーン リーダーが読み上げる名前があることを確かめる。
+/// 画面の中身だけを組み立て、ウィンドウは表示しない。
+/// </summary>
+public sealed class SettingsWindowAccessibilityTests
+{
+    private static readonly MonitorInfo Left = new("MON-L", 1, "Left", new MonitorBounds(-1920, 0, 0, 1080), 1920, 1080);
+    private static readonly MonitorInfo Primary = new("MON-P", 0, "Primary", new MonitorBounds(0, 0, 2560, 1440), 2560, 1440);
+
+    [Fact]
+    public Task 操作できる部品にはすべて名前がある() => RunAsync((root, _) =>
+    {
+        Control[] controls = [.. FindLogicalDescendants(root).OfType<Control>()
+            .Where(c => c is ButtonBase or RangeBase or TextBoxBase or Selector)];
+
+        // 部品を探せていることの確認（1 つも無いと、下の確認が常に成功してしまう）
+        Assert.Equal(16, controls.Count(c => c is CheckBox or RadioButton && c is ContentControl { Content: Panel }));
+        Assert.Equal(7, controls.Count(c => c is ComboBox));
+        Assert.Equal(4, controls.Count(c => c is ListBox));
+        Assert.Contains(controls, c => c is Slider);
+        Assert.Contains(controls, c => c is TextBox);
+        Assert.All(controls, c => AssertReadable(GetName(c), $"{c.GetType().Name} ({c.DataContext})"));
+    });
+
+    [Fact]
+    public Task 見出しと説明を並べた部品は見出しを名前にして説明も読み上げる() => RunAsync((root, _) =>
+    {
+        ContentControl[] controls = [.. FindLogicalDescendants(root).OfType<ContentControl>()
+            .Where(c => c is CheckBox or RadioButton && c.Content is Panel)];
+
+        Assert.All(controls, c =>
+        {
+            string[] texts = [.. FindLogicalDescendants(c).OfType<TextBlock>().Select(t => t.Text)];
+            Assert.Equal(texts, new[] { GetName(c), AutomationProperties.GetHelpText(c) });
+        });
+    });
+
+    [Fact]
+    public Task 一覧と選択肢の項目は表示している文字を名前にする() => RunAsync((root, viewModel) =>
+    {
+        Assert.Equal($"1. Left, {Left.ResolutionText}", GetItemName(viewModel.Monitors[0]));
+        Assert.Equal($"2. Primary, {viewModel.Monitors[1].Details}", GetItemName(viewModel.Monitors[1]));
+        Assert.Equal($"{Strings.QuadrantBottomRight}, Tile", GetItemName(viewModel.Tiles[3]));
+
+        ComboBox[] comboBoxes = [.. FindLogicalDescendants(root).OfType<ComboBox>()];
+        Assert.All(comboBoxes, c =>
+        {
+            Assert.NotEmpty(c.Items);
+            Assert.All(c.Items.Cast<object>(), item =>
+            {
+                string path = string.IsNullOrEmpty(c.DisplayMemberPath) ? "DisplayName" : c.DisplayMemberPath;
+                Assert.Equal(item.GetType().GetProperty(path)!.GetValue(item), GetItemName(item));
+            });
+        });
+    });
+
+    private static void AssertReadable(string name, string control)
+    {
+        Assert.False(string.IsNullOrWhiteSpace(name), $"名前がありません: {control}");
+        Assert.DoesNotContain("WallpaperChanger.", name, StringComparison.Ordinal);
+        Assert.DoesNotContain("{", name, StringComparison.Ordinal);
+    }
+
+    private static string GetName(UIElement element) => UIElementAutomationPeer.CreatePeerForElement(element).GetName();
+
+    private static string GetItemName(object item) => GetName(new ListBoxItem { Content = item });
+
+    private static IEnumerable<DependencyObject> FindLogicalDescendants(DependencyObject parent)
+    {
+        foreach (DependencyObject child in LogicalTreeHelper.GetChildren(parent).OfType<DependencyObject>())
+        {
+            yield return child;
+            foreach (DependencyObject descendant in FindLogicalDescendants(child))
+            {
+                yield return descendant;
+            }
+        }
+    }
+
+    private static Task RunAsync(Action<FrameworkElement, SettingsViewModel> verify) => WpfTestApplication.RunAsync(async () =>
+    {
+        using SettingsViewModel viewModel = CreateSettingsViewModel();
+        var window = new SettingsWindow();
+        window.InitializeComponent();
+        var root = (FrameworkElement)window.Content;
+        window.Content = null; // ウィンドウを表示せずにレイアウトさせるため、中身だけを使う
+        root.DataContext = viewModel;
+        await viewModel.InitializeCommand.ExecuteAsync(null);
+        viewModel.SelectedMonitor = viewModel.Monitors[1];
+        root.Measure(new Size(1000, 700));
+        root.Arrange(new Rect(0, 0, 1000, 700));
+        await WpfTestApplication.FlushAsync();
+        verify(root, viewModel);
+    });
+
+    private static SettingsViewModel CreateSettingsViewModel()
+    {
+        var monitors = Substitute.For<IMonitorService>();
+        monitors.GetMonitorsAsync(Arg.Any<CancellationToken>()).Returns([Left, Primary]);
+        var scheduler = Substitute.For<IWallpaperScheduler>();
+        scheduler.Interval.Returns(TimeSpan.FromMinutes(30));
+        var settings = new InMemorySettingsService(new AppSettings()
+            .WithMonitor(MonitorSettings.CreateDefault("MON-P").AddFolder(@"C:\Wallpapers").AddTileFolder(3, @"C:\Tile") with
+            {
+                Layout = WallpaperLayout.Grid2x2,
+            })
+            .WithMonitor(MonitorSettings.CreateDefault("MON-OLD").AddFolder(@"C:\Old") with { DisplayName = "Old" }));
+        var logDirectory = Substitute.For<ILogDirectoryProvider>();
+        logDirectory.LogDirectory.Returns(@"C:\Logs");
+        var lockScreen = Substitute.For<ILockScreenService>();
+        lockScreen.IsSupported.Returns(true);
+
+        return new SettingsViewModel(
+            monitors,
+            settings,
+            Substitute.For<IWallpaperService>(),
+            Substitute.For<IWallpaperRotationService>(),
+            scheduler,
+            Substitute.For<IFolderPickerService>(),
+            Substitute.For<IImagePreviewLoader>(),
+            Substitute.For<IMonitorIdentifierService>(),
+            Substitute.For<IStartupRegistrationService>(),
+            Substitute.For<IMonitorConfigurationWatcher>(),
+            logDirectory,
+            Substitute.For<IFolderLauncher>(),
+            Substitute.For<IMessageDialogService>(),
+            Substitute.For<ISettingsFileDialogService>(),
+            Substitute.For<IMonitorSettingsInheritor>(),
+            Substitute.For<IAppearanceService>(),
+            lockScreen,
+            new InlineUiDispatcher(),
+            NullLogger<SettingsViewModel>.Instance);
+    }
+}

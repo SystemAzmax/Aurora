@@ -59,6 +59,9 @@ public sealed partial class TileItemViewModel : ObservableObject
         OnPropertyChanged(nameof(Summary));
     }
 
+    /// <summary>スクリーン リーダーが読み上げる、項目の名前。</summary>
+    public override string ToString() => $"{Position}, {Summary}";
+
     private static string GetFolderName(string folder)
     {
         string name = Path.GetFileName(folder);

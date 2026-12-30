@@ -22,4 +22,7 @@ public sealed class MonitorItemViewModel(MonitorInfo monitor, int number)
     public bool IsPrimary => Monitor.IsPrimary;
 
     public string Details => IsPrimary ? Localizer.Format(Strings.MonitorPrimaryDetailsFormat, ResolutionText) : ResolutionText;
+
+    /// <summary>スクリーン リーダーが読み上げる、項目の名前。</summary>
+    public override string ToString() => $"{Number}. {DisplayName}, {Details}";
 }

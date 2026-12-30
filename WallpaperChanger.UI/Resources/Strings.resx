@@ -236,6 +236,9 @@
   <data name="IntervalUnitMinutes" xml:space="preserve">
     <value>分</value>
   </data>
+  <data name="IntervalUnitName" xml:space="preserve">
+    <value>切り替え間隔の単位</value>
+  </data>
   <data name="LayoutChangedGrid2x2" xml:space="preserve">
     <value>4 分割表示に切り替えました。</value>
   </data>
@@ -779,6 +782,9 @@
   </data>
   <data name="TileGap" xml:space="preserve">
     <value>間隔</value>
+  </data>
+  <data name="TileListName" xml:space="preserve">
+    <value>フォルダを設定する位置</value>
   </data>
   <data name="TileGapChangedFormat" xml:space="preserve">
     <value>マスの間隔を {0} px に変更しました。</value>

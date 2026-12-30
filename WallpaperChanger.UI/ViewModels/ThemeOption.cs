@@ -15,6 +15,9 @@ public sealed record ThemeOption(AppTheme Theme, string DisplayName)
         new(AppTheme.Dark, Strings.ThemeDark),
     ];
 
+    /// <summary>スクリーン リーダーが読み上げる、項目の名前。</summary>
+    public override string ToString() => DisplayName;
+
     /// <summary>設定の値に当たる選択肢。</summary>
     public static ThemeOption From(AppTheme theme) => All.FirstOrDefault(o => o.Theme == theme) ?? All[0];
 }

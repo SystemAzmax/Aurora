@@ -1,8 +1,10 @@
 using System.Globalization;
 using System.Windows.Media.Imaging;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using WallpaperChanger.Core.Interfaces;
 using WallpaperChanger.Infrastructure.Imaging;
+using WallpaperChanger.Infrastructure.Resources;
 using Windows.Storage;
 using Windows.System.UserProfile;
 
@@ -27,6 +29,12 @@ internal sealed partial class WindowsLockScreenService : ILockScreenService
     /// <summary>残しておくコピーの数（今の画像を含む）。Windows が読み終える前に消さないよう、直前のものも残す。</summary>
     internal const int FilesToKeep = 3;
 
+    /// <summary>
+    /// JPEG に変換するときの、長い辺の長さの上限（ピクセル）。これより大きな画像は縮める。
+    /// ロック画面は画面の大きさで表示されるため、5K のモニターの幅があれば足りる。
+    /// </summary>
+    internal const int MaxConvertedLongSide = 5120;
+
     private const string FilePrefix = "lockscreen_";
 
     private static readonly HashSet<string> CopyableExtensions =
@@ -35,14 +43,17 @@ internal sealed partial class WindowsLockScreenService : ILockScreenService
     private readonly string _directory;
     private readonly Lazy<bool> _isSupported;
     private readonly Func<string, Task<bool>> _apply;
+    private readonly ImageSourceLimits _limits;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<WindowsLockScreenService> _logger;
 
-    public WindowsLockScreenService(TimeProvider timeProvider, ILogger<WindowsLockScreenService> logger)
+    public WindowsLockScreenService(
+        IOptions<ImageSourceLimits> limits, TimeProvider timeProvider, ILogger<WindowsLockScreenService> logger)
         : this(
             Path.Combine(AppDataLocation.Directory, "LockScreen"),
             () => AppDataLocation.IsPackaged && UserProfilePersonalizationSettings.IsSupported(),
             ApplyAsync,
+            limits,
             timeProvider,
             logger)
     {
@@ -53,6 +64,7 @@ internal sealed partial class WindowsLockScreenService : ILockScreenService
         string directory,
         Func<bool> isSupported,
         Func<string, Task<bool>> apply,
+        IOptions<ImageSourceLimits> limits,
         TimeProvider timeProvider,
         ILogger<WindowsLockScreenService> logger)
     {
@@ -60,6 +72,7 @@ internal sealed partial class WindowsLockScreenService : ILockScreenService
         ArgumentNullException.ThrowIfNull(isSupported);
         _directory = directory;
         _apply = apply ?? throw new ArgumentNullException(nameof(apply));
+        _limits = (limits ?? throw new ArgumentNullException(nameof(limits))).Value;
         _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _isSupported = new Lazy<bool>(() =>
@@ -115,7 +128,10 @@ internal sealed partial class WindowsLockScreenService : ILockScreenService
         return await UserProfilePersonalizationSettings.Current.TrySetLockScreenImageAsync(file);
     }
 
-    /// <summary>画像をデータ フォルダーに別名でコピーする。JPEG・PNG・BMP 以外は JPEG に変換する。</summary>
+    /// <summary>
+    /// 画像をデータ フォルダーに別名でコピーする。JPEG・PNG・BMP 以外は JPEG に変換する。
+    /// 上限（<see cref="ImageSourceLimits"/>）を超える画像は、コピーも変換もせずに例外にする。
+    /// </summary>
     private string CreateCopy(string imagePath)
     {
         Directory.CreateDirectory(_directory);
@@ -137,13 +153,37 @@ internal sealed partial class WindowsLockScreenService : ILockScreenService
         string tempPath = outputPath + ".tmp";
         try
         {
-            if (copyAsIs)
+            using (var source = new FileStream(imagePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
             {
-                File.Copy(imagePath, tempPath, overwrite: true);
-            }
-            else
-            {
-                ConvertToJpeg(imagePath, tempPath);
+                long length = source.Length;
+                if (!_limits.IsAllowedFileSize(length))
+                {
+                    throw new ImageTooLargeException(
+                        InfrastructureLocalization.Format(Strings.ImageFileTooLarge, _limits.MaxFileBytes, imagePath));
+                }
+
+                // 検査のあとでファイルが大きくなっても、検査した長さより先は読まない
+                using var limited = new LengthLimitedStream(source, length);
+
+                // 展開すると巨大になる画像でメモリを使い果たさないよう、ヘッダーだけを読んで大きさを確かめる
+                BitmapFrame header = BitmapFrame.Create(
+                    limited, BitmapCreateOptions.DelayCreation | BitmapCreateOptions.IgnoreColorProfile, BitmapCacheOption.None);
+                if (!_limits.IsAllowedPixelCount(header.PixelWidth, header.PixelHeight))
+                {
+                    throw new ImageTooLargeException(InfrastructureLocalization.Format(
+                        Strings.ImageTooManyPixels, header.PixelWidth, header.PixelHeight, _limits.MaxPixelCount, imagePath));
+                }
+
+                if (copyAsIs)
+                {
+                    limited.Position = 0;
+                    using var copy = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None);
+                    limited.CopyTo(copy);
+                }
+                else
+                {
+                    ConvertToJpeg(limited, header, tempPath);
+                }
             }
 
             File.Move(tempPath, outputPath);
@@ -160,18 +200,34 @@ internal sealed partial class WindowsLockScreenService : ILockScreenService
     /// <summary>
     /// JPEG に変換する。メタデータは引き継がないため、撮影時の向き（EXIF）は、ここで回転・反転して画素に反映しておく。
     /// </summary>
-    private static void ConvertToJpeg(string sourcePath, string outputPath)
+    /// <param name="source">画像のファイル。</param>
+    /// <param name="header"><paramref name="source"/> のヘッダー（大きさと向きを読む）。</param>
+    /// <param name="outputPath">JPEG の保存先。</param>
+    private static void ConvertToJpeg(Stream source, BitmapFrame header, string outputPath)
     {
-        BitmapSource image;
-        using (var source = new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+        int orientation = ExifOrientation.Read(header);
+        bool isWide = header.PixelWidth >= header.PixelHeight;
+        bool shrinks = Math.Max(header.PixelWidth, header.PixelHeight) > MaxConvertedLongSide;
+
+        source.Position = 0;
+        var decoded = new BitmapImage();
+        decoded.BeginInit();
+        decoded.CacheOption = BitmapCacheOption.OnLoad;
+        decoded.CreateOptions = BitmapCreateOptions.IgnoreColorProfile;
+        if (shrinks && isWide)
         {
-            // OnLoad で読み終えてからファイルを閉じる。向きもファイルを開いている間に読む
-            BitmapFrame frame = BitmapDecoder.Create(source, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad).Frames[0];
-            image = ExifOrientation.Apply(frame, ExifOrientation.Read(frame));
+            decoded.DecodePixelWidth = MaxConvertedLongSide;
+        }
+        else if (shrinks)
+        {
+            decoded.DecodePixelHeight = MaxConvertedLongSide;
         }
 
+        decoded.StreamSource = source;
+        decoded.EndInit();
+
         var encoder = new JpegBitmapEncoder { QualityLevel = 95 };
-        encoder.Frames.Add(BitmapFrame.Create(image));
+        encoder.Frames.Add(BitmapFrame.Create(ExifOrientation.Apply(decoded, orientation)));
         using var output = new FileStream(outputPath, FileMode.Create, FileAccess.Write, FileShare.None);
         encoder.Save(output);
     }
@@ -184,7 +240,7 @@ internal sealed partial class WindowsLockScreenService : ILockScreenService
             IEnumerable<FileInfo> oldFiles = new DirectoryInfo(_directory)
                 .EnumerateFiles(FilePrefix + "*")
                 .Where(f => !string.Equals(f.FullName, currentPath, StringComparison.OrdinalIgnoreCase))
-                .OrderByDescending(f => f.Name, StringComparer.Ordinal) // 名前の時刻の順（コピーは元の画像の更新日時を引き継ぐため、日時では比べない）
+                .OrderByDescending(f => f.Name, StringComparer.Ordinal) // 名前の時刻（UTC）の順
                 .Skip(FilesToKeep - 1);
 
             foreach (FileInfo file in oldFiles)

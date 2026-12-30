@@ -482,6 +482,22 @@ public sealed class JsonSettingsServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task 設定を読み込んでも壁紙を隠しているかは今の状態のままにする()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        using JsonSettingsService sut = CreateSut();
+
+        // 隠している間に書き出したファイルを読み込んでも、表示している壁紙を隠したことにしない
+        await sut.ImportAsync(new AppSettings { IsWallpaperHidden = true, IntervalMinutes = 90 }, ct);
+        Assert.False(sut.Current.IsWallpaperHidden);
+        Assert.Equal(90, sut.Current.IntervalMinutes);
+
+        await sut.UpdateAsync(s => s with { IsWallpaperHidden = true }, ct);
+        await sut.ImportAsync(new AppSettings(), ct);
+        Assert.True(sut.Current.IsWallpaperHidden);
+    }
+
+    [Fact]
     public async Task 書き出し先にファイルがあれば上書きする()
     {
         CancellationToken ct = TestContext.Current.CancellationToken;

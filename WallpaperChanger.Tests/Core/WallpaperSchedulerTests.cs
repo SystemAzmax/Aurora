@@ -317,6 +317,26 @@ public sealed class WallpaperSchedulerTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task 待っている間に壁紙を隠すと切り替えない()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        _systemState.IsOnBatteryPower().Returns(true);
+        _sut.Start();
+        await WaitForTimerAsync();
+        _time.Advance(TimeSpan.FromMinutes(10));
+        await WaitUntilAsync(() => _sut.Hold == AutoChangeHold.OnBattery);
+
+        await _sut.HideWallpaperAsync(ct);
+        _systemState.IsOnBatteryPower().Returns(false);
+        await WaitForTimerAsync();
+        _time.Advance(WallpaperScheduler.HoldCheckInterval);
+
+        await WaitUntilAsync(() => _sut.Hold == AutoChangeHold.None);
+        await Task.Delay(100, ct);
+        Assert.Equal(0, _nextCount);
+    }
+
+    [Fact]
     public async Task 待っている間に即時変更すると待つのをやめる()
     {
         CancellationToken ct = TestContext.Current.CancellationToken;

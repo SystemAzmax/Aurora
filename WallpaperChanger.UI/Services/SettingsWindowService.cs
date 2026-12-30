@@ -37,6 +37,7 @@ internal sealed class SettingsWindowService(IServiceScopeFactory scopeFactory) :
         window.Language = Localizer.CurrentXmlLanguage;
         window.DataContext = viewModel;
         window.Closed += OnWindowClosed;
+        WindowPlacement.KeepInWorkArea(window);
 
         _scope = scope;
         _window = window;

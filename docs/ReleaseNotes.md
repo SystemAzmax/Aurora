@@ -12,7 +12,11 @@ Microsoft Store の「このバージョンの新機能」（listingData の `Re
 
 【改善】
 ・「ランダム」で、フォルダの画像をひと通り表示するまで、同じ画像を選ばないようにしました。
+・画面の小さい PC や、表示の拡大率が大きい PC で、設定画面の上下が画面の外に出ないようにしました。
+・設定画面の項目の名前や操作の結果を、ナレーターなどのスクリーン リーダーが読み上げるようにしました。
+・壁紙を隠している間に書き出した設定を読み込むと、自動の切り替えが止まる不具合を直しました。
 ・設定画面の「アプリの情報」のボタンの幅をそろえ、バージョンの表示を簡潔にしました。
+・そのほか、細かな不具合を直しました。
 ```
 
 ### English (en-us)
@@ -23,7 +27,11 @@ New features
 
 Improvements
 - "Random" no longer repeats an image until all images in your folders have been shown.
+- Settings no longer extends beyond the top and bottom of the screen on PCs with a small screen or a high display scale.
+- Screen readers such as Narrator now read the names of the options in Settings and the results of your actions.
+- Fixed an issue where automatic changes stopped after importing settings that were exported while the wallpaper was hidden.
 - In Settings, the buttons under App information now have the same width, and the version is shown more simply.
+- Fixed other minor issues.
 ```
 
 ## 1.2.0

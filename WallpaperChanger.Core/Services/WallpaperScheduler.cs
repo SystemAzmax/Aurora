@@ -266,9 +266,9 @@ public sealed partial class WallpaperScheduler : IWallpaperScheduler, IDisposabl
         {
             SetHold(hold);
             await Task.Delay(HoldCheckInterval, _timeProvider, cancellationToken).ConfigureAwait(false);
-            if (_isPaused)
+            if (_isPaused || _isWallpaperHidden)
             {
-                // 一時停止したら待つのをやめる。再開したときは、そこから 1 間隔待つ
+                // 一時停止したり壁紙を隠したりしたら待つのをやめる。再開したときや表示に戻したときは、そこから 1 間隔待つ
                 SetHold(AutoChangeHold.None);
                 return HoldResult.Paused;
             }

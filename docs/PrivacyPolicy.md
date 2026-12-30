@@ -5,7 +5,7 @@
 ## 日本語
 
 制定日: 2026 年 11 月 8 日
-改定日: 2026 年 12 月 23 日
+改定日: 2026 年 12 月 30 日
 
 SystemAzmax（以下「開発者」）は、Windows 用アプリ「オーロラ壁紙チェンジャー」（英語名: Aurora Wallpaper Changer。以下「本アプリ」）における
 利用者の情報の取り扱いについて、次のとおり定めます。
@@ -22,7 +22,7 @@ SystemAzmax（以下「開発者」）は、Windows 用アプリ「オーロラ�
 これらが開発者に送信されることはありません。
 
 - 設定（壁紙のフォルダの場所、表示レイアウト、切り替え間隔、表示しない画像の一覧、モニターの名前など）
-- 壁紙の履歴（表示した画像の場所と、順送りで次に表示する位置）
+- 壁紙の履歴（表示した画像の場所と、順送りやランダムでどこまで表示したかの記録）
 - 壁紙のフォルダの画像を組み合わせて作った画像（分割表示などで、壁紙として表示するためのもの）
 - ロック画面に設定するための画像のコピー（「メイン モニターの壁紙をロック画面にも使う」をオンにした場合）
 - エラーの記録（ログ）。エラーの内容のほか、ファイルの場所（Windows のユーザー名を含むことがあります）が記録されることがあります
@@ -33,6 +33,13 @@ Microsoft Store からインストールした場合、これらの情報は、�
 壁紙の設定と、「Windows の起動時に自動的に開始する」の設定は、Windows に保存されます。
 「メイン モニターの壁紙をロック画面にも使う」をオンにした場合は、ロック画面の設定も Windows に保存されます。
 本アプリをアンインストールしても、壁紙とロック画面は元には戻りません。
+
+### 利用者が書き出すファイル
+
+「設定を書き出す」で作った設定のファイルは、利用者が選んだ場所に保存されます。
+開発者に送信されることはありません。
+このファイルには、壁紙のフォルダと表示しない画像の場所（Windows のユーザー名を含むことがあります）やモニターの名前などの設定が含まれます。
+本アプリをアンインストールしても、このファイルは削除されません。不要になったら、利用者が削除してください。
 
 ### Microsoft の製品が扱う情報
 
@@ -53,7 +60,7 @@ Windows や Microsoft Store など、Microsoft の製品やサービスが扱う
 ## English
 
 Effective date: November 8, 2026
-Last updated: December 23, 2026
+Last updated: December 30, 2026
 
 This privacy policy describes how SystemAzmax (the "developer") handles user information
 in Aurora Wallpaper Changer (the "app"), an app for Windows.
@@ -70,7 +77,7 @@ The app stores the following information on your PC so that it can work.
 This information is never sent to the developer.
 
 - Settings, such as the locations of your wallpaper folders, the layout, the change interval, the list of hidden images, and monitor names
-- Wallpaper history (the locations of the images shown, and the position of the next image when showing images in order)
+- Wallpaper history (the locations of the images shown, and how far the app has gone through your images, in order or at random)
 - Images created by combining images from your wallpaper folders (used as wallpapers, for example when showing tiles)
 - Copies of images to set as the lock screen (if "Also use the main display's wallpaper for the lock screen" is on)
 - Error logs. In addition to the error details, a log may include file locations, which may contain your Windows user name
@@ -81,6 +88,13 @@ The app reads images from the folders you choose and sets them as your wallpaper
 The wallpaper setting and the "Start automatically with Windows" setting are stored by Windows.
 If "Also use the main display's wallpaper for the lock screen" is on, the lock screen setting is also stored by Windows.
 Uninstalling the app does not restore your previous wallpaper or lock screen.
+
+### Files You Export
+
+The settings file you create with "Export settings" is saved in the location you choose.
+It is never sent to the developer.
+The file contains your settings, such as the locations of your wallpaper folders and hidden images (which may contain your Windows user name) and monitor names.
+Uninstalling the app does not delete this file. Delete it yourself when you no longer need it.
 
 ### Information Handled by Microsoft Products
 

@@ -5,6 +5,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="clr-namespace:WallpaperChanger.UI.ViewModels"
+        xmlns:views="clr-namespace:WallpaperChanger.UI.Views"
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=vm:SettingsViewModel, IsDesignTimeCreatable=False}"
         Title="{x:Static res:Strings.SettingsWindowTitle}"
@@ -13,7 +14,9 @@
         WindowStartupLocation="CenterScreen"
         Background="{DynamicResource ApplicationBackgroundBrush}"
         Foreground="{DynamicResource TextFillColorPrimaryBrush}">
-    <!-- コードビハインドは持たない。DataContext と InitializeComponent は ISettingsWindowService が設定・呼び出す。 -->
+    <!-- コードビハインドは持たない。DataContext と InitializeComponent は ISettingsWindowService が設定・呼び出す。
+         見出しと説明を並べた部品や、文字の入力欄・選択肢には、スクリーン リーダー向けの名前（AutomationProperties.Name）を付ける。
+         WPF は、このような部品に名前を自動では付けない。一覧と選択肢の項目の名前は、項目の型の ToString() で決まる -->
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="*" />
@@ -40,6 +43,7 @@
 
             <ListBox ItemsSource="{Binding Monitors}"
                      SelectedItem="{Binding SelectedMonitor}"
+                     AutomationProperties.Name="{x:Static res:Strings.Monitors}"
                      Background="Transparent" BorderThickness="0"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                 <ListBox.ItemTemplate>
@@ -80,7 +84,9 @@
                         <!-- 表示レイアウトの切り替え（狭いウィンドウでは折り返す） -->
                         <WrapPanel Margin="0,0,0,6">
                             <RadioButton GroupName="Layout" Margin="0,0,32,6" VerticalContentAlignment="Center"
-                                         IsChecked="{Binding IsSingleImageLayout}">
+                                         IsChecked="{Binding IsSingleImageLayout}"
+                                         AutomationProperties.Name="{x:Static res:Strings.LayoutSingle}"
+                                         AutomationProperties.HelpText="{x:Static res:Strings.LayoutSingleDescription}">
                                 <StackPanel Orientation="Horizontal">
                                     <Border Width="48" Height="27" Margin="0,0,10,0" CornerRadius="3"
                                             Background="{DynamicResource AccentFillColorDefaultBrush}" />
@@ -91,7 +97,9 @@
                                 </StackPanel>
                             </RadioButton>
                             <RadioButton GroupName="Layout" Margin="0,0,32,6" VerticalContentAlignment="Center"
-                                         IsChecked="{Binding IsGridLayout}">
+                                         IsChecked="{Binding IsGridLayout}"
+                                         AutomationProperties.Name="{x:Static res:Strings.LayoutGrid2x2}"
+                                         AutomationProperties.HelpText="{x:Static res:Strings.LayoutGrid2x2Description}">
                                 <StackPanel Orientation="Horizontal">
                                     <UniformGrid Width="48" Height="27" Margin="0,0,10,0" Rows="2" Columns="2">
                                         <Border Margin="0,0,1,1" CornerRadius="2,0,0,0" Background="{DynamicResource AccentFillColorDefaultBrush}" />
@@ -106,7 +114,9 @@
                                 </StackPanel>
                             </RadioButton>
                             <RadioButton GroupName="Layout" Margin="0,0,32,6" VerticalContentAlignment="Center"
-                                         IsChecked="{Binding IsGrid4x4Layout}">
+                                         IsChecked="{Binding IsGrid4x4Layout}"
+                                         AutomationProperties.Name="{x:Static res:Strings.LayoutGrid4x4}"
+                                         AutomationProperties.HelpText="{x:Static res:Strings.LayoutGrid4x4Description}">
                                 <StackPanel Orientation="Horizontal">
                                     <UniformGrid Width="48" Height="27" Margin="0,0,10,0" Rows="4" Columns="4">
                                         <Border Margin="0.5" Background="{DynamicResource AccentFillColorDefaultBrush}" />
@@ -133,7 +143,9 @@
                                 </StackPanel>
                             </RadioButton>
                             <RadioButton GroupName="Layout" Margin="0,0,0,6" VerticalContentAlignment="Center"
-                                         IsChecked="{Binding IsSpanLayout}">
+                                         IsChecked="{Binding IsSpanLayout}"
+                                         AutomationProperties.Name="{x:Static res:Strings.LayoutSpan}"
+                                         AutomationProperties.HelpText="{x:Static res:Strings.LayoutSpanDescription}">
                                 <StackPanel Orientation="Horizontal">
                                     <!-- 2 台の画面（枠）に、1 枚の画像（帯）がまたがるアイコン -->
                                     <Grid Width="48" Height="27" Margin="0,0,10,0">
@@ -167,6 +179,7 @@
                             <!-- 分割表示: 編集するマス（16 分割では区画）の選択 -->
                             <ListBox Grid.Column="0" Margin="0,0,16,0"
                                      ItemsSource="{Binding Tiles}" SelectedItem="{Binding SelectedTile}"
+                                     AutomationProperties.Name="{x:Static res:Strings.TileListName}"
                                      Width="264" Height="136" Padding="0" BorderThickness="0" Background="Transparent"
                                      VerticalAlignment="Top"
                                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
@@ -208,6 +221,7 @@
                                            Visibility="{Binding IsSplitLayout, Converter={StaticResource BooleanToVisibilityConverter}}" />
                                 <Grid>
                                     <ListBox ItemsSource="{Binding EditingFolders}" SelectedItem="{Binding SelectedFolder}"
+                                             AutomationProperties.Name="{x:Static res:Strings.WallpaperFolders}"
                                              Height="112" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                                         <ListBox.ItemTemplate>
                                             <DataTemplate>
@@ -238,13 +252,17 @@
                         <StackPanel Margin="0,14,0,0"
                                     Visibility="{Binding IsSplitLayout, Converter={StaticResource BooleanToVisibilityConverter}}">
                             <TextBlock Text="{x:Static res:Strings.TileFit}" Margin="0,0,0,6" />
-                            <RadioButton GroupName="TileFit" Margin="0,0,0,6" IsChecked="{Binding IsTileFill}">
+                            <RadioButton GroupName="TileFit" Margin="0,0,0,6" IsChecked="{Binding IsTileFill}"
+                                         AutomationProperties.Name="{x:Static res:Strings.TileFitFill}"
+                                         AutomationProperties.HelpText="{x:Static res:Strings.TileFitFillDescription}">
                                 <StackPanel>
                                     <TextBlock Text="{x:Static res:Strings.TileFitFill}" />
                                     <TextBlock Text="{x:Static res:Strings.TileFitFillDescription}" Style="{StaticResource CaptionTextStyle}" />
                                 </StackPanel>
                             </RadioButton>
-                            <RadioButton GroupName="TileFit" IsChecked="{Binding IsTileFitWhole}">
+                            <RadioButton GroupName="TileFit" IsChecked="{Binding IsTileFitWhole}"
+                                         AutomationProperties.Name="{x:Static res:Strings.FitWhole}"
+                                         AutomationProperties.HelpText="{x:Static res:Strings.TileFitFitDescription}">
                                 <StackPanel>
                                     <TextBlock Text="{x:Static res:Strings.FitWhole}" />
                                     <TextBlock Text="{x:Static res:Strings.TileFitFitDescription}" Style="{StaticResource CaptionTextStyle}" />
@@ -276,18 +294,21 @@
                                     <!-- 動かしている間に何度も合成し直さないよう、止めてから反映する -->
                                     <Slider Width="200" VerticalAlignment="Center" Minimum="0" Maximum="{x:Static vm:SettingsViewModel.MaxTileGap}"
                                             TickFrequency="1" IsSnapToTickEnabled="True" IsMoveToPointEnabled="True"
-                                            Value="{Binding TileGap, Delay=500}" />
+                                            Value="{Binding TileGap, Delay=500}"
+                                            AutomationProperties.Name="{x:Static res:Strings.TileGap}" />
                                     <TextBlock Text="{Binding TileGapText}" VerticalAlignment="Center" Margin="12,0,0,0" />
                                 </StackPanel>
 
                                 <TextBlock Grid.Row="1" Grid.Column="0" Text="{x:Static res:Strings.GapColor}" VerticalAlignment="Center" Margin="0,10,16,0" />
                                 <ComboBox Grid.Row="1" Grid.Column="1" Width="200" Margin="0,10,0,0" HorizontalAlignment="Left"
                                           ItemsSource="{Binding TileGapColors}" SelectedItem="{Binding SelectedTileGapColor}"
+                                          AutomationProperties.Name="{x:Static res:Strings.GapColor}"
                                           ItemTemplate="{StaticResource TileColorTemplate}" />
 
                                 <TextBlock Grid.Row="2" Grid.Column="0" Text="{x:Static res:Strings.EmptyColor}" VerticalAlignment="Center" Margin="0,10,16,0" />
                                 <ComboBox Grid.Row="2" Grid.Column="1" Width="200" Margin="0,10,0,0" HorizontalAlignment="Left"
                                           ItemsSource="{Binding EmptyTileColors}" SelectedItem="{Binding SelectedEmptyTileColor}"
+                                          AutomationProperties.Name="{x:Static res:Strings.EmptyColor}"
                                           ItemTemplate="{StaticResource TileColorTemplate}" />
                             </Grid>
                         </StackPanel>
@@ -296,13 +317,17 @@
                         <StackPanel Margin="0,14,0,0"
                                     Visibility="{Binding IsSpanLayout, Converter={StaticResource BooleanToVisibilityConverter}}">
                             <TextBlock Text="{x:Static res:Strings.SpanFit}" Margin="0,0,0,6" />
-                            <RadioButton GroupName="SpanFit" Margin="0,0,0,6" IsChecked="{Binding IsSpanFill}">
+                            <RadioButton GroupName="SpanFit" Margin="0,0,0,6" IsChecked="{Binding IsSpanFill}"
+                                         AutomationProperties.Name="{x:Static res:Strings.SpanFitFill}"
+                                         AutomationProperties.HelpText="{x:Static res:Strings.SpanFitFillDescription}">
                                 <StackPanel>
                                     <TextBlock Text="{x:Static res:Strings.SpanFitFill}" />
                                     <TextBlock Text="{x:Static res:Strings.SpanFitFillDescription}" Style="{StaticResource CaptionTextStyle}" />
                                 </StackPanel>
                             </RadioButton>
-                            <RadioButton GroupName="SpanFit" IsChecked="{Binding IsSpanFitWhole}">
+                            <RadioButton GroupName="SpanFit" IsChecked="{Binding IsSpanFitWhole}"
+                                         AutomationProperties.Name="{x:Static res:Strings.FitWhole}"
+                                         AutomationProperties.HelpText="{x:Static res:Strings.SpanFitFitDescription}">
                                 <StackPanel>
                                     <TextBlock Text="{x:Static res:Strings.FitWhole}" />
                                     <TextBlock Text="{x:Static res:Strings.SpanFitFitDescription}" Style="{StaticResource CaptionTextStyle}" />
@@ -319,7 +344,9 @@
                                 <TextBlock Text="{x:Static res:Strings.SingleImageFit}" VerticalAlignment="Center" Margin="0,0,12,0" />
                                 <ComboBox Width="240" VerticalAlignment="Center"
                                           ItemsSource="{Binding SingleImageFits}" DisplayMemberPath="DisplayName"
-                                          SelectedItem="{Binding SelectedSingleImageFit}" />
+                                          SelectedItem="{Binding SelectedSingleImageFit}"
+                                          AutomationProperties.Name="{x:Static res:Strings.SingleImageFit}"
+                                          AutomationProperties.HelpText="{Binding SelectedSingleImageFit.Description}" />
                             </StackPanel>
                             <TextBlock Text="{Binding SelectedSingleImageFit.Description}" Style="{StaticResource CaptionTextStyle}"
                                        Margin="0,6,0,0" />
@@ -335,7 +362,8 @@
                                 Background="{DynamicResource SubtleFillColorSecondaryBrush}">
                             <Grid>
                                 <Image Source="{Binding PreviewImage}" Stretch="Uniform"
-                                       RenderOptions.BitmapScalingMode="HighQuality" />
+                                       RenderOptions.BitmapScalingMode="HighQuality"
+                                       AutomationProperties.Name="{x:Static res:Strings.PreviewTitle}" />
                                 <TextBlock Text="{x:Static res:Strings.PreviewUnavailable}" Style="{StaticResource CaptionTextStyle}"
                                            HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding PreviewImage, Converter={StaticResource NullToVisibleConverter}}" />
                             </Grid>
@@ -359,25 +387,34 @@
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="{x:Static res:Strings.Interval}" VerticalAlignment="Center" Margin="0,0,12,0" />
                             <TextBox Width="88" HorizontalContentAlignment="Right" VerticalAlignment="Center"
-                                     Text="{Binding IntervalValue, UpdateSourceTrigger=PropertyChanged, Delay=600}" />
+                                     Text="{Binding IntervalValue, UpdateSourceTrigger=PropertyChanged, Delay=600}"
+                                     AutomationProperties.Name="{x:Static res:Strings.Interval}"
+                                     AutomationProperties.HelpText="{x:Static res:Strings.IntervalRange}" />
                             <ComboBox Width="100" Margin="8,0,0,0" VerticalAlignment="Center"
                                       ItemsSource="{Binding IntervalUnits}" DisplayMemberPath="DisplayName"
-                                      SelectedItem="{Binding SelectedIntervalUnit}" />
+                                      SelectedItem="{Binding SelectedIntervalUnit}"
+                                      AutomationProperties.Name="{x:Static res:Strings.IntervalUnitName}" />
                             <TextBlock Text="{x:Static res:Strings.IntervalRange}" Style="{StaticResource CaptionTextStyle}"
                                        VerticalAlignment="Center" Margin="12,0,0,0" />
                         </StackPanel>
                         <TextBlock Text="{Binding IntervalError}" Margin="0,6,0,0" TextWrapping="Wrap"
                                    Foreground="{DynamicResource SystemFillColorCriticalBrush}"
-                                   Visibility="{Binding HasIntervalError, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                   Visibility="{Binding HasIntervalError, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                   AutomationProperties.LiveSetting="Polite"
+                                   views:LiveRegion.Text="{Binding Text, RelativeSource={RelativeSource Self}}" />
                         <!-- 自動切り替えを見合わせる条件（手動の切り替えは止めない） -->
-                        <CheckBox IsChecked="{Binding SkipWhenFullScreen}" Margin="0,14,0,0">
+                        <CheckBox IsChecked="{Binding SkipWhenFullScreen}" Margin="0,14,0,0"
+                                  AutomationProperties.Name="{x:Static res:Strings.SkipWhenFullScreen}"
+                                  AutomationProperties.HelpText="{x:Static res:Strings.SkipWhenFullScreenDescription}">
                             <StackPanel>
                                 <TextBlock Text="{x:Static res:Strings.SkipWhenFullScreen}" />
                                 <TextBlock Text="{x:Static res:Strings.SkipWhenFullScreenDescription}"
                                            Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" />
                             </StackPanel>
                         </CheckBox>
-                        <CheckBox IsChecked="{Binding SkipOnBattery}" Margin="0,8,0,0">
+                        <CheckBox IsChecked="{Binding SkipOnBattery}" Margin="0,8,0,0"
+                                  AutomationProperties.Name="{x:Static res:Strings.SkipOnBattery}"
+                                  AutomationProperties.HelpText="{x:Static res:Strings.SkipOnBatteryDescription}">
                             <StackPanel>
                                 <TextBlock Text="{x:Static res:Strings.SkipOnBattery}" />
                                 <TextBlock Text="{x:Static res:Strings.SkipOnBatteryDescription}"
@@ -386,7 +423,9 @@
                         </CheckBox>
                         <!-- ロック画面にも壁紙を使う（ストア版だけ。元のロック画面はアプリから戻せないため、既定はオフ） -->
                         <CheckBox IsChecked="{Binding UseWallpaperForLockScreen}" Margin="0,8,0,0"
-                                  Visibility="{Binding IsLockScreenSupported, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                  Visibility="{Binding IsLockScreenSupported, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                  AutomationProperties.Name="{x:Static res:Strings.UseWallpaperForLockScreen}"
+                                  AutomationProperties.HelpText="{x:Static res:Strings.UseWallpaperForLockScreenDescription}">
                             <StackPanel>
                                 <TextBlock Text="{x:Static res:Strings.UseWallpaperForLockScreen}" />
                                 <TextBlock Text="{x:Static res:Strings.UseWallpaperForLockScreenDescription}"
@@ -422,13 +461,17 @@
                         <TextBlock Text="{x:Static res:Strings.SelectionSpanNote}" Style="{StaticResource CaptionTextStyle}" Margin="0,0,0,10"
                                    Visibility="{Binding IsSpanLayout, Converter={StaticResource BooleanToVisibilityConverter}}" />
                         <RadioButton GroupName="SelectionMode" Margin="0,0,0,6"
-                                     IsChecked="{Binding IsRandomSelection}">
+                                     IsChecked="{Binding IsRandomSelection}"
+                                     AutomationProperties.Name="{x:Static res:Strings.SelectionRandom}"
+                                     AutomationProperties.HelpText="{x:Static res:Strings.SelectionRandomDescription}">
                             <StackPanel>
                                 <TextBlock Text="{x:Static res:Strings.SelectionRandom}" />
                                 <TextBlock Text="{x:Static res:Strings.SelectionRandomDescription}" Style="{StaticResource CaptionTextStyle}" />
                             </StackPanel>
                         </RadioButton>
-                        <RadioButton GroupName="SelectionMode" IsChecked="{Binding IsSequentialSelection}">
+                        <RadioButton GroupName="SelectionMode" IsChecked="{Binding IsSequentialSelection}"
+                                     AutomationProperties.Name="{x:Static res:Strings.SelectionSequential}"
+                                     AutomationProperties.HelpText="{x:Static res:Strings.SelectionSequentialDescription}">
                             <StackPanel>
                                 <TextBlock Text="{x:Static res:Strings.SelectionSequential}" />
                                 <TextBlock Text="{x:Static res:Strings.SelectionSequentialDescription}" Style="{StaticResource CaptionTextStyle}" />
@@ -438,13 +481,17 @@
                         <!-- 向き・大きさの条件（モニターごと。スパンでは使わない） -->
                         <StackPanel Margin="0,14,0,0"
                                     Visibility="{Binding ShowsImageConditions, Converter={StaticResource BooleanToVisibilityConverter}}">
-                            <CheckBox Margin="0,0,0,6" IsChecked="{Binding MatchOrientation}">
+                            <CheckBox Margin="0,0,0,6" IsChecked="{Binding MatchOrientation}"
+                                      AutomationProperties.Name="{x:Static res:Strings.SelectionMatchOrientation}"
+                                      AutomationProperties.HelpText="{x:Static res:Strings.SelectionMatchOrientationDescription}">
                                 <StackPanel>
                                     <TextBlock Text="{x:Static res:Strings.SelectionMatchOrientation}" />
                                     <TextBlock Text="{x:Static res:Strings.SelectionMatchOrientationDescription}" Style="{StaticResource CaptionTextStyle}" />
                                 </StackPanel>
                             </CheckBox>
-                            <CheckBox IsChecked="{Binding SkipSmallImages}">
+                            <CheckBox IsChecked="{Binding SkipSmallImages}"
+                                      AutomationProperties.Name="{x:Static res:Strings.SelectionSkipSmallImages}"
+                                      AutomationProperties.HelpText="{x:Static res:Strings.SelectionSkipSmallImagesDescription}">
                                 <StackPanel>
                                     <TextBlock Text="{x:Static res:Strings.SelectionSkipSmallImages}" />
                                     <TextBlock Text="{x:Static res:Strings.SelectionSkipSmallImagesDescription}" Style="{StaticResource CaptionTextStyle}" />
@@ -464,7 +511,8 @@
                         <StackPanel Orientation="Horizontal">
                             <ComboBox Width="320" VerticalAlignment="Center"
                                       ItemsSource="{Binding CopySources}" DisplayMemberPath="Label"
-                                      SelectedItem="{Binding SelectedCopySource}" />
+                                      SelectedItem="{Binding SelectedCopySource}"
+                                      AutomationProperties.Name="{x:Static res:Strings.CopySettingsTitle}" />
                             <Button Content="{x:Static res:Strings.Copy}" Tag="&#xE8C8;" Style="{StaticResource IconButtonStyle}" Margin="8,0,0,0"
                                     Command="{Binding CopySettingsCommand}" />
                         </StackPanel>
@@ -482,6 +530,7 @@
                                    Text="{x:Static res:Strings.ExcludedImagesDescription}" />
                         <Grid>
                             <ListBox ItemsSource="{Binding ExcludedImages}" SelectedItem="{Binding SelectedExcludedImage}"
+                                     AutomationProperties.Name="{x:Static res:Strings.ExcludedImagesTitle}"
                                      Height="112" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                                 <ListBox.ItemTemplate>
                                     <DataTemplate>
@@ -509,7 +558,9 @@
                 <Border Style="{StaticResource CardStyle}">
                     <StackPanel>
                         <TextBlock Text="{x:Static res:Strings.StartupAndLogTitle}" Style="{StaticResource SectionTitleStyle}" />
-                        <CheckBox IsChecked="{Binding StartWithWindows}">
+                        <CheckBox IsChecked="{Binding StartWithWindows}"
+                                  AutomationProperties.Name="{x:Static res:Strings.StartWithWindows}"
+                                  AutomationProperties.HelpText="{x:Static res:Strings.StartWithWindowsDescription}">
                             <StackPanel>
                                 <TextBlock Text="{x:Static res:Strings.StartWithWindows}" />
                                 <TextBlock Text="{x:Static res:Strings.StartWithWindowsDescription}"
@@ -552,7 +603,8 @@
                         <DockPanel LastChildFill="True">
                             <ComboBox DockPanel.Dock="Right" Width="220" Margin="12,0,0,0" VerticalAlignment="Center"
                                       ItemsSource="{Binding Themes}" DisplayMemberPath="DisplayName"
-                                      SelectedItem="{Binding SelectedTheme}" />
+                                      SelectedItem="{Binding SelectedTheme}"
+                                      AutomationProperties.Name="{x:Static res:Strings.Theme}" />
                             <TextBlock Text="{x:Static res:Strings.Theme}" VerticalAlignment="Center" />
                         </DockPanel>
 
@@ -560,7 +612,9 @@
                         <DockPanel LastChildFill="True">
                             <ComboBox DockPanel.Dock="Right" Width="220" Margin="12,0,0,0" VerticalAlignment="Center"
                                       ItemsSource="{Binding Languages}" DisplayMemberPath="DisplayName"
-                                      SelectedItem="{Binding SelectedLanguage}" />
+                                      SelectedItem="{Binding SelectedLanguage}"
+                                      AutomationProperties.Name="{x:Static res:Strings.DisplayLanguage}"
+                                      AutomationProperties.HelpText="{x:Static res:Strings.DisplayLanguageDescription}" />
                             <StackPanel VerticalAlignment="Center">
                                 <TextBlock Text="{x:Static res:Strings.DisplayLanguage}" />
                                 <TextBlock Text="{x:Static res:Strings.DisplayLanguageDescription}"
@@ -616,8 +670,11 @@
                 <!-- 切り替え中は進み具合を表示する（モニターが多いと終わるまで時間がかかるため） -->
                 <ProgressBar DockPanel.Dock="Left" Width="96" Margin="0,0,12,0" VerticalAlignment="Center"
                              IsIndeterminate="{Binding IsChangingWallpaper}"
+                             AutomationProperties.Name="{x:Static res:Strings.ChangingWallpaper}"
                              Visibility="{Binding IsChangingWallpaper, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                <TextBlock VerticalAlignment="Center">
+                <!-- 操作の結果やエラーは、スクリーン リーダーにも知らせる -->
+                <TextBlock VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"
+                           views:LiveRegion.Text="{Binding Text, RelativeSource={RelativeSource Self}}">
                     <TextBlock.Style>
                         <Style TargetType="TextBlock" BasedOn="{StaticResource CaptionTextStyle}">
                             <Setter Property="Text" Value="{Binding StatusMessage}" />
