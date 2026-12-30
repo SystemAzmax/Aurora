@@ -100,6 +100,24 @@ public class AppInfoProviderTests
     }
 
     /// <summary>
+    /// 日本語以外で開くストアの一覧の発行元の名前が、パッケージの発行元の表示名と同じことを検証します。
+    /// 違っていると、一覧が空になります。
+    /// </summary>
+    [Fact]
+    public void MoreAppsUrl_発行元の名前_パッケージの発行元の表示名と同じ()
+    {
+        // Arrange
+        var manifest = System.Xml.Linq.XDocument.Load(
+            Path.Combine(FindRepositoryRoot(), "WallpaperChanger.Package", "Package.appxmanifest"));
+
+        // Act
+        var publisher = manifest.Descendants().Single(e => e.Name.LocalName == "PublisherDisplayName").Value;
+
+        // Assert
+        Assert.Equal(AppInfoProvider.STORE_PUBLISHER_NAME, publisher);
+    }
+
+    /// <summary>
     /// 評価の画面の URL が、このアプリのストア ID を指すことを検証します。
     /// ストア ID は、ストアと関連付けたときに作られたファイルのものと比べます。
     /// </summary>

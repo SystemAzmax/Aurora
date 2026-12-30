@@ -41,6 +41,19 @@ Microsoft Store からインストールした場合、これらの情報は、�
 このファイルには、壁紙のフォルダと表示しない画像の場所（Windows のユーザー名を含むことがあります）やモニターの名前などの設定が含まれます。
 本アプリをアンインストールしても、このファイルは削除されません。不要になったら、利用者が削除してください。
 
+### ボタンで開くページ
+
+設定画面の「アプリの情報」にある次のボタンを押すと、Web ブラウザーや Microsoft Store アプリでページを開きます。
+ボタンを押さないかぎり、本アプリがこれらのページを開くことはありません。
+
+- 「使い方」「リリースノート」: GitHub のページ
+- 「ほかのアプリ」: 開発者の Web サイト（systemazmax.com）。表示の言語が日本語以外のときは、Microsoft Store の Web ページ
+- 「アプリを評価する」: Microsoft Store の評価とレビューの画面
+
+本アプリが、設定や壁紙などの利用者の情報をこれらのページに渡すことはありません。
+開いたページでの情報の取り扱いは、それぞれのサイトやサービスの方針に従います。
+開発者の Web サイトでは、Google アナリティクスなどのアクセス解析を使っています。
+
 ### Microsoft の製品が扱う情報
 
 Windows や Microsoft Store など、Microsoft の製品やサービスが扱う情報は、
@@ -95,6 +108,19 @@ The settings file you create with "Export settings" is saved in the location you
 It is never sent to the developer.
 The file contains your settings, such as the locations of your wallpaper folders and hidden images (which may contain your Windows user name) and monitor names.
 Uninstalling the app does not delete this file. Delete it yourself when you no longer need it.
+
+### Pages Opened from the App
+
+The following buttons under "App information" in the Settings window open a page in your web browser or the Microsoft Store app.
+The app never opens these pages unless you select a button.
+
+- "User guide" and "Release notes": pages on GitHub
+- "More apps": a Microsoft Store web page, or the developer's website (systemazmax.com) if the display language is Japanese
+- "Rate this app": the ratings and reviews page in the Microsoft Store
+
+The app does not pass user information, such as your settings or wallpapers, to these pages.
+Information on the pages you open is handled in accordance with the policies of each site or service.
+The developer's website uses analytics services such as Google Analytics.
 
 ### Information Handled by Microsoft Products
 

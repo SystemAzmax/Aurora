@@ -33,7 +33,7 @@ namespace WallpaperChanger.UI.Services
         private const string APP_LIST_URL = "https://systemazmax.com/apps/";
 
         /// <summary>Microsoft Store の発行元の表示名（Package.appxmanifest の PublisherDisplayName と同じ）。</summary>
-        private const string STORE_PUBLISHER_NAME = "あずま屋";
+        internal const string STORE_PUBLISHER_NAME = "あずま屋";
 
         /// <summary>このアプリのストア ID。</summary>
         private const string STORE_ID = "9PNK3KC7PLXK";

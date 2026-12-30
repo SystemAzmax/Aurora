@@ -304,7 +304,7 @@
     <value>More apps</value>
   </data>
   <data name="MoreAppsOpenFailedFormat" xml:space="preserve">
-    <value>Could not open the page of other apps.&#xA;&#xA;URL: {0}&#xA;Details: {1}</value>
+    <value>Could not open the page with the developer's other apps.&#xA;&#xA;URL: {0}&#xA;Details: {1}</value>
   </data>
   <data name="MoreAppsToolTip" xml:space="preserve">
     <value>Shows other apps by this app's developer in your web browser.</value>
@@ -388,7 +388,7 @@
     <value>open the log folder</value>
   </data>
   <data name="OperationOpenMoreApps" xml:space="preserve">
-    <value>open the page of other apps</value>
+    <value>open the page with the developer's other apps</value>
   </data>
   <data name="OperationOpenReleaseNotes" xml:space="preserve">
     <value>open the release notes</value>

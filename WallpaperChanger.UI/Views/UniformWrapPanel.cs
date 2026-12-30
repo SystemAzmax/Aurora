@@ -57,8 +57,11 @@ public sealed class UniformWrapPanel : Panel
         }
 
         _cell = new Size(children.Max(c => c.DesiredSize.Width), children.Max(c => c.DesiredSize.Height));
-        double fit = Math.Floor((availableSize.Width + Spacing) / (_cell.Width + Spacing));
-        _columns = (int)Math.Clamp(fit, 1, Math.Min(MaxColumns, children.Length));
+        int maxColumns = Math.Min(MaxColumns, children.Length);
+        double pitch = _cell.Width + Spacing;
+        _columns = pitch > 0
+            ? (int)Math.Clamp(Math.Floor((availableSize.Width + Spacing) / pitch), 1, maxColumns)
+            : maxColumns; // 子の幅も間隔も 0 のとき。0 で割ると列の数が決まらない
 
         int rows = (children.Length + _columns - 1) / _columns;
         return new Size(
