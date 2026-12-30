@@ -86,6 +86,17 @@ Visual Studio のビルドの仕組みを使うため、`dotnet build` ではビ
 - アプリ名（`<Product>`）と著作権表記（`<Copyright>`）も `Directory.Build.props` にあります。
   著作権表記は、Partner Center のストア登録情報の「著作権と商標の情報」と同じ文にします。
 
+## リリースノート
+
+バージョンごとの変更点は、[ReleaseNotes_ja.md](ReleaseNotes_ja.md)（日本語）と [ReleaseNotes.md](ReleaseNotes.md)（英語）に書きます。
+設定画面の「リリースノート」で利用者が見るページと、Microsoft Store の「このバージョンの新機能」（listingData の `ReleaseNotes`）の文面を兼ねています。
+
+- 新しいバージョンを上に足し、日本語と英語の両方を同じ内容にします。
+- ストアには、バージョンの見出しの下の本文を、そのまま貼り付けます。1,500 文字までです。
+  ストアでは Markdown が効かないため、本文には箇条書き（`- `）のほかの記法（太字、リンク、見出しなど）を使いません。
+- 配布済みのアプリも `master` のファイルを開きます。ファイルの名前と場所は変えません。
+  プッシュするとすぐに利用者に見えるため、次のバージョンの節は、提出の準備のときに足します。
+
 ## ライセンス表示の更新
 
 「ライセンス情報」ボタンで開く `WallpaperChanger.UI\ThirdPartyNotices.txt` は、

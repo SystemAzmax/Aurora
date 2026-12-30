@@ -779,6 +779,56 @@ public sealed class SettingsViewModelTests : IDisposable
     }
 
     [Fact]
+    public void リリースノートは表示言語のリリースノートをブラウザーで開く()
+    {
+        _sut.ShowReleaseNotesCommand.Execute(null);
+
+        _folderLauncher.Received(1).OpenWebPage("https://github.com/SystemAzmax/Aurora/blob/master/docs/ReleaseNotes_ja.md");
+        _messageDialog.DidNotReceiveWithAnyArgs().ShowMessage(default!, default!);
+    }
+
+    [Fact]
+    public void ほかのアプリは紹介のページをブラウザーで開く()
+    {
+        _sut.ShowMoreAppsCommand.Execute(null);
+
+        _folderLauncher.Received(1).OpenWebPage("https://systemazmax.com/apps/");
+        _messageDialog.DidNotReceiveWithAnyArgs().ShowMessage(default!, default!);
+    }
+
+    [Fact]
+    public void アプリを評価するはストアの評価の画面を開く()
+    {
+        _sut.RateAppCommand.Execute(null);
+
+        _folderLauncher.Received(1).OpenStorePage("ms-windows-store://review/?ProductId=9PNK3KC7PLXK");
+        _folderLauncher.DidNotReceiveWithAnyArgs().OpenWebPage(default!);
+        _messageDialog.DidNotReceiveWithAnyArgs().ShowMessage(default!, default!);
+    }
+
+    [Fact]
+    public void 外のページを開けなければURLと理由を表示する()
+    {
+        var error = new System.ComponentModel.Win32Exception("開くアプリがありません");
+        _folderLauncher.When(f => f.OpenWebPage(Arg.Any<string>())).Do(_ => throw error);
+        _folderLauncher.When(f => f.OpenStorePage(Arg.Any<string>())).Do(_ => throw error);
+
+        _sut.ShowReleaseNotesCommand.Execute(null);
+        _sut.ShowMoreAppsCommand.Execute(null);
+        _sut.RateAppCommand.Execute(null);
+
+        _messageDialog.Received(1).ShowMessage(
+            "リリースノート",
+            $"リリースノートを開けませんでした。\n\nURL: {AppInfoProvider.ReleaseNotesUrl}\n詳細: 開くアプリがありません");
+        _messageDialog.Received(1).ShowMessage(
+            "ほかのアプリ",
+            $"ほかのアプリのページを開けませんでした。\n\nURL: {AppInfoProvider.MoreAppsUrl}\n詳細: 開くアプリがありません");
+        _messageDialog.Received(1).ShowMessage(
+            "アプリを評価する",
+            $"Microsoft Store の評価の画面を開けませんでした。\n\nURL: {AppInfoProvider.StoreReviewUrl}\n詳細: 開くアプリがありません");
+    }
+
+    [Fact]
     public async Task 表示言語を保存し起動したときの言語と違う間だけ再起動を案内する()
     {
         await _sut.InitializeCommand.ExecuteAsync(null);

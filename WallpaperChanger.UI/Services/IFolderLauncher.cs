@@ -1,12 +1,15 @@
 namespace WallpaperChanger.UI.Services;
 
 /// <summary>
-/// フォルダをエクスプローラーで開く。ファイルを既定のアプリで、Web ページを既定のブラウザーで開く。
+/// フォルダをエクスプローラーで開く。ファイルを既定のアプリで、Web ページを既定のブラウザーで、ストアの画面を Microsoft Store アプリで開く。
 /// </summary>
 public interface IFolderLauncher
 {
     /// <summary>Web ページを既定のブラウザーで開く。http・https 以外の URL は <see cref="ArgumentException"/>。</summary>
     void OpenWebPage(string url);
+
+    /// <summary>Microsoft Store アプリの画面を開く。ms-windows-store 以外の URL は <see cref="ArgumentException"/>。</summary>
+    void OpenStorePage(string url);
 
     /// <summary>フォルダを開く。存在しない場合は作成してから開く。</summary>
     void OpenFolder(string path);

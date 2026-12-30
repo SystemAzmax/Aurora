@@ -646,19 +646,28 @@
                 <Border Style="{StaticResource CardStyle}">
                     <StackPanel>
                         <TextBlock Text="{x:Static res:Strings.AppInfoTitle}" Style="{StaticResource SectionTitleStyle}" />
-                        <!-- 3 つのボタンの幅をそろえる（UniformGrid は一番広いボタンに合わせてすべてのセルを同じ幅にする）。
-                             ボタンは既定で左寄せになり、セルの幅まで広がらないため、Stretch を指定する -->
-                        <UniformGrid Rows="1" HorizontalAlignment="Left">
-                            <Button Content="{x:Static res:Strings.About}" Tag="&#xE946;" Style="{StaticResource IconButtonStyle}"
-                                    HorizontalAlignment="Stretch"
+                        <!-- ボタンの幅をそろえて 3 つずつ並べる。画面の幅が足りなければ、文字が切れないように 2 つずつにする。
+                             ボタンは既定で左寄せになり、そろえた幅まで広がらないため、Stretch を指定する -->
+                        <views:UniformWrapPanel MaxColumns="3" Spacing="8" HorizontalAlignment="Left">
+                            <views:UniformWrapPanel.Resources>
+                                <Style TargetType="Button" BasedOn="{StaticResource IconButtonStyle}">
+                                    <Setter Property="HorizontalAlignment" Value="Stretch" />
+                                    <Setter Property="Margin" Value="0" />
+                                </Style>
+                            </views:UniformWrapPanel.Resources>
+                            <Button Content="{x:Static res:Strings.About}" Tag="&#xE946;"
                                     ToolTip="{x:Static res:Strings.AboutToolTip}" Command="{Binding ShowAboutCommand}" />
-                            <Button Content="{x:Static res:Strings.ThirdPartyNotices}" Tag="&#xE8A5;" Style="{StaticResource IconButtonStyle}"
-                                    HorizontalAlignment="Stretch"
+                            <Button Content="{x:Static res:Strings.ThirdPartyNotices}" Tag="&#xE8A5;"
                                     ToolTip="{x:Static res:Strings.ThirdPartyNoticesToolTip}" Command="{Binding ShowThirdPartyNoticesCommand}" />
-                            <Button Content="{x:Static res:Strings.UserGuide}" Tag="&#xE897;" Style="{StaticResource IconButtonStyle}"
-                                    HorizontalAlignment="Stretch"
+                            <Button Content="{x:Static res:Strings.UserGuide}" Tag="&#xE897;"
                                     ToolTip="{x:Static res:Strings.UserGuideToolTip}" Command="{Binding ShowUserGuideCommand}" />
-                        </UniformGrid>
+                            <Button Content="{x:Static res:Strings.ReleaseNotes}" Tag="&#xE81C;"
+                                    ToolTip="{x:Static res:Strings.ReleaseNotesToolTip}" Command="{Binding ShowReleaseNotesCommand}" />
+                            <Button Content="{x:Static res:Strings.MoreApps}" Tag="&#xE71D;"
+                                    ToolTip="{x:Static res:Strings.MoreAppsToolTip}" Command="{Binding ShowMoreAppsCommand}" />
+                            <Button Content="{x:Static res:Strings.RateApp}" Tag="&#xE734;"
+                                    ToolTip="{x:Static res:Strings.RateAppToolTip}" Command="{Binding RateAppCommand}" />
+                        </views:UniformWrapPanel>
                     </StackPanel>
                 </Border>
             </StackPanel>

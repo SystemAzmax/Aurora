@@ -336,6 +336,17 @@
     <value>解像度の変更: {0}</value>
     <comment>{0}: モニターの名前と解像度</comment>
   </data>
+  <data name="MoreApps" xml:space="preserve">
+    <value>ほかのアプリ</value>
+    <comment>開発者のほかのアプリを紹介するページを開くボタン</comment>
+  </data>
+  <data name="MoreAppsOpenFailedFormat" xml:space="preserve">
+    <value>ほかのアプリのページを開けませんでした。&#xA;&#xA;URL: {0}&#xA;詳細: {1}</value>
+    <comment>{0}: 開こうとした URL、{1}: 例外のメッセージ</comment>
+  </data>
+  <data name="MoreAppsToolTip" xml:space="preserve">
+    <value>このアプリの開発者が作ったほかのアプリを Web ブラウザーで表示します。</value>
+  </data>
   <data name="NextWallpaper" xml:space="preserve">
     <value>次の壁紙</value>
   </data>
@@ -414,6 +425,15 @@
   </data>
   <data name="OperationOpenLogFolder" xml:space="preserve">
     <value>ログフォルダを開く処理</value>
+  </data>
+  <data name="OperationOpenMoreApps" xml:space="preserve">
+    <value>ほかのアプリのページを開く処理</value>
+  </data>
+  <data name="OperationOpenReleaseNotes" xml:space="preserve">
+    <value>リリースノートを開く処理</value>
+  </data>
+  <data name="OperationOpenStoreReview" xml:space="preserve">
+    <value>評価の画面を開く処理</value>
   </data>
   <data name="OperationOpenThirdPartyNotices" xml:space="preserve">
     <value>ライセンス情報を開く処理</value>
@@ -507,6 +527,17 @@
   <data name="QuadrantTopRight" xml:space="preserve">
     <value>右上</value>
   </data>
+  <data name="RateApp" xml:space="preserve">
+    <value>アプリを評価する</value>
+    <comment>Microsoft Store の評価とレビューの画面を開くボタン。評価を頼む言葉にはしない</comment>
+  </data>
+  <data name="RateAppOpenFailedFormat" xml:space="preserve">
+    <value>Microsoft Store の評価の画面を開けませんでした。&#xA;&#xA;URL: {0}&#xA;詳細: {1}</value>
+    <comment>{0}: 開こうとした URL、{1}: 例外のメッセージ</comment>
+  </data>
+  <data name="RateAppToolTip" xml:space="preserve">
+    <value>Microsoft Store の評価とレビューの画面を開きます。</value>
+  </data>
   <data name="ReasonNoFolders" xml:space="preserve">
     <value>壁紙フォルダが登録されていません</value>
   </data>
@@ -529,6 +560,16 @@
   </data>
   <data name="RefreshAllWallpapersToolTip" xml:space="preserve">
     <value>壁紙フォルダを読み込み直して、全モニターの壁紙を選び直します</value>
+  </data>
+  <data name="ReleaseNotes" xml:space="preserve">
+    <value>リリースノート</value>
+  </data>
+  <data name="ReleaseNotesOpenFailedFormat" xml:space="preserve">
+    <value>リリースノートを開けませんでした。&#xA;&#xA;URL: {0}&#xA;詳細: {1}</value>
+    <comment>{0}: 開こうとした URL、{1}: 例外のメッセージ</comment>
+  </data>
+  <data name="ReleaseNotesToolTip" xml:space="preserve">
+    <value>これまでのバージョンの変更点を Web ブラウザーで表示します。</value>
   </data>
   <data name="Remove" xml:space="preserve">
     <value>削除</value>

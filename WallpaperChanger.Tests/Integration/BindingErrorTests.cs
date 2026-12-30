@@ -146,7 +146,7 @@ public sealed class BindingErrorTests
     });
 
     [Fact]
-    public Task アプリの情報の3つのボタンは同じ幅になる() => WpfTestApplication.RunAsync(async () =>
+    public Task アプリの情報のボタンはすべて同じ幅になる() => WpfTestApplication.RunAsync(async () =>
     {
         using SettingsViewModel viewModel = CreateSettingsViewModel();
 
@@ -165,10 +165,13 @@ public sealed class BindingErrorTests
             double[] widths = [.. FindDescendants<System.Windows.Controls.Button>(window)
                 .Where(b => ReferenceEquals(b.Command, viewModel.ShowAboutCommand)
                     || ReferenceEquals(b.Command, viewModel.ShowThirdPartyNoticesCommand)
-                    || ReferenceEquals(b.Command, viewModel.ShowUserGuideCommand))
+                    || ReferenceEquals(b.Command, viewModel.ShowUserGuideCommand)
+                    || ReferenceEquals(b.Command, viewModel.ShowReleaseNotesCommand)
+                    || ReferenceEquals(b.Command, viewModel.ShowMoreAppsCommand)
+                    || ReferenceEquals(b.Command, viewModel.RateAppCommand))
                 .Select(b => b.ActualWidth)];
 
-            Assert.Equal(3, widths.Length);
+            Assert.Equal(6, widths.Length);
             Assert.All(widths, w => Assert.Equal(widths.Max(), w, tolerance: 1.0)); // 画素への丸めの差は許す
         }
         finally

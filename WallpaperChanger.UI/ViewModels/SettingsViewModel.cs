@@ -701,19 +701,58 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     /// 「使い方」。表示言語の使い方ガイドを、既定のブラウザーで開きます。
     /// </summary>
     [RelayCommand]
-    private void ShowUserGuide()
+    private void ShowUserGuide() => OpenAppInfoPage(
+        _folderLauncher.OpenWebPage,
+        AppInfoProvider.UserGuideUrl,
+        Strings.OperationOpenUserGuide,
+        Strings.UserGuide,
+        Strings.UserGuideOpenFailedFormat);
+
+    /// <summary>
+    /// 「リリースノート」。表示言語のリリースノートを、既定のブラウザーで開きます。
+    /// </summary>
+    [RelayCommand]
+    private void ShowReleaseNotes() => OpenAppInfoPage(
+        _folderLauncher.OpenWebPage,
+        AppInfoProvider.ReleaseNotesUrl,
+        Strings.OperationOpenReleaseNotes,
+        Strings.ReleaseNotes,
+        Strings.ReleaseNotesOpenFailedFormat);
+
+    /// <summary>
+    /// 「ほかのアプリ」。開発者のほかのアプリを紹介するページを、既定のブラウザーで開きます。
+    /// </summary>
+    [RelayCommand]
+    private void ShowMoreApps() => OpenAppInfoPage(
+        _folderLauncher.OpenWebPage,
+        AppInfoProvider.MoreAppsUrl,
+        Strings.OperationOpenMoreApps,
+        Strings.MoreApps,
+        Strings.MoreAppsOpenFailedFormat);
+
+    /// <summary>
+    /// 「アプリを評価する」。Microsoft Store の、このアプリの評価とレビューを書く画面を開きます。
+    /// 評価を頼む表示はしない方針のため、利用者がボタンを押したときだけ開きます。
+    /// </summary>
+    [RelayCommand]
+    private void RateApp() => OpenAppInfoPage(
+        _folderLauncher.OpenStorePage,
+        AppInfoProvider.StoreReviewUrl,
+        Strings.OperationOpenStoreReview,
+        Strings.RateApp,
+        Strings.RateAppOpenFailedFormat);
+
+    /// <summary>「アプリの情報」のボタンのページを開く。開けなければ、URL と理由をダイアログで表示する。</summary>
+    private void OpenAppInfoPage(Action<string> open, string url, string operation, string title, string openFailedFormat)
     {
-        string url = AppInfoProvider.UserGuideUrl;
         try
         {
-            _folderLauncher.OpenWebPage(url);
+            open(url);
         }
         catch (Exception ex)
         {
-            LogOperationFailed(ex, Strings.OperationOpenUserGuide);
-            _messageDialog.ShowMessage(
-                Strings.UserGuide,
-                Localizer.Format(Strings.UserGuideOpenFailedFormat, url, ex.Message));
+            LogOperationFailed(ex, operation);
+            _messageDialog.ShowMessage(title, Localizer.Format(openFailedFormat, url, ex.Message));
         }
     }
 

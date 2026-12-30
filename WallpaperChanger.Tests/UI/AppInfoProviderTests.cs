@@ -74,13 +74,60 @@ public class AppInfoProviderTests
     }
 
     /// <summary>
-    /// URL が指すガイドのファイルが、リポジトリの docs フォルダーにあることを検証します。
+    /// リリースノートの URL が、表示言語（テストでは日本語）の、このリポジトリの既定のブランチのファイルを指すことを検証します。
     /// </summary>
-    /// <param name="fileName">ガイドのファイル名。</param>
+    [Fact]
+    public void ReleaseNotesUrl_表示言語が日本語の場合_日本語版のリリースノートを指す()
+    {
+        // Act
+        var url = AppInfoProvider.ReleaseNotesUrl;
+
+        // Assert
+        Assert.Equal("https://github.com/SystemAzmax/Aurora/blob/master/docs/ReleaseNotes_ja.md", url);
+    }
+
+    /// <summary>
+    /// ほかのアプリの URL が、表示言語（テストでは日本語）の紹介のページを指すことを検証します。
+    /// </summary>
+    [Fact]
+    public void MoreAppsUrl_表示言語が日本語の場合_開発者のサイトを指す()
+    {
+        // Act
+        var url = AppInfoProvider.MoreAppsUrl;
+
+        // Assert
+        Assert.Equal("https://systemazmax.com/apps/", url);
+    }
+
+    /// <summary>
+    /// 評価の画面の URL が、このアプリのストア ID を指すことを検証します。
+    /// ストア ID は、ストアと関連付けたときに作られたファイルのものと比べます。
+    /// </summary>
+    [Fact]
+    public void StoreReviewUrl_ストアとの関連付け_このアプリのストアIDを指す()
+    {
+        // Arrange
+        var association = File.ReadAllText(
+            Path.Combine(FindRepositoryRoot(), "WallpaperChanger.Package", "Package.StoreAssociation.xml"));
+
+        // Act
+        var url = AppInfoProvider.StoreReviewUrl;
+
+        // Assert
+        Assert.Equal("ms-windows-store://review/?ProductId=9PNK3KC7PLXK", url);
+        Assert.Contains("appId=9PNK3KC7PLXK", association, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// URL が指すガイドとリリースノートのファイルが、リポジトリの docs フォルダーにあることを検証します。
+    /// </summary>
+    /// <param name="fileName">ファイル名。</param>
     [Theory]
     [InlineData("UserGuide.md")]
     [InlineData("UserGuide_ja.md")]
-    public void UserGuideUrl_リポジトリ_ガイドのファイルがある(string fileName)
+    [InlineData("ReleaseNotes.md")]
+    [InlineData("ReleaseNotes_ja.md")]
+    public void UserGuideUrlとReleaseNotesUrl_リポジトリ_ファイルがある(string fileName)
     {
         // Arrange
         var repositoryRoot = FindRepositoryRoot();

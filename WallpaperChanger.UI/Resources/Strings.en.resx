@@ -300,6 +300,15 @@
   <data name="MonitorsResizedFormat" xml:space="preserve">
     <value>Resolution changed: {0}</value>
   </data>
+  <data name="MoreApps" xml:space="preserve">
+    <value>More apps</value>
+  </data>
+  <data name="MoreAppsOpenFailedFormat" xml:space="preserve">
+    <value>Could not open the page of other apps.&#xA;&#xA;URL: {0}&#xA;Details: {1}</value>
+  </data>
+  <data name="MoreAppsToolTip" xml:space="preserve">
+    <value>Shows other apps by this app's developer in your web browser.</value>
+  </data>
   <data name="NextWallpaper" xml:space="preserve">
     <value>Next wallpaper</value>
   </data>
@@ -377,6 +386,15 @@
   </data>
   <data name="OperationOpenLogFolder" xml:space="preserve">
     <value>open the log folder</value>
+  </data>
+  <data name="OperationOpenMoreApps" xml:space="preserve">
+    <value>open the page of other apps</value>
+  </data>
+  <data name="OperationOpenReleaseNotes" xml:space="preserve">
+    <value>open the release notes</value>
+  </data>
+  <data name="OperationOpenStoreReview" xml:space="preserve">
+    <value>open the rating page</value>
   </data>
   <data name="OperationOpenThirdPartyNotices" xml:space="preserve">
     <value>open the license information</value>
@@ -468,6 +486,15 @@
   <data name="QuadrantTopRight" xml:space="preserve">
     <value>Top right</value>
   </data>
+  <data name="RateApp" xml:space="preserve">
+    <value>Rate this app</value>
+  </data>
+  <data name="RateAppOpenFailedFormat" xml:space="preserve">
+    <value>Could not open the rating page in the Microsoft Store.&#xA;&#xA;URL: {0}&#xA;Details: {1}</value>
+  </data>
+  <data name="RateAppToolTip" xml:space="preserve">
+    <value>Opens the ratings and reviews page in the Microsoft Store.</value>
+  </data>
   <data name="ReasonNoFolders" xml:space="preserve">
     <value>No wallpaper folders are set</value>
   </data>
@@ -488,6 +515,15 @@
   </data>
   <data name="RefreshAllWallpapersToolTip" xml:space="preserve">
     <value>Reloads the wallpaper folders and picks new wallpapers for all monitors</value>
+  </data>
+  <data name="ReleaseNotes" xml:space="preserve">
+    <value>Release notes</value>
+  </data>
+  <data name="ReleaseNotesOpenFailedFormat" xml:space="preserve">
+    <value>Could not open the release notes.&#xA;&#xA;URL: {0}&#xA;Details: {1}</value>
+  </data>
+  <data name="ReleaseNotesToolTip" xml:space="preserve">
+    <value>Shows what changed in each version in your web browser.</value>
   </data>
   <data name="Remove" xml:space="preserve">
     <value>Remove</value>

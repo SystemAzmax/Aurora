@@ -24,10 +24,24 @@ public sealed class ExplorerFolderLauncherTests : IDisposable
     [InlineData(@"C:\Windows\System32\notepad.exe")]
     [InlineData("file:///C:/Windows/System32/notepad.exe")]
     [InlineData("ms-settings:startupapps")]
+    [InlineData("ms-windows-store://review/?ProductId=9PNK3KC7PLXK")]
     [InlineData("docs/UserGuide.md")]
     public void Webページ以外のURLはブラウザーで開かずに例外にする(string url)
     {
         var ex = Assert.Throws<ArgumentException>(() => new ExplorerFolderLauncher().OpenWebPage(url));
+
+        Assert.Equal("url", ex.ParamName);
+    }
+
+    [Theory]
+    [InlineData(@"C:\Windows\System32\notepad.exe")]
+    [InlineData("file:///C:/Windows/System32/notepad.exe")]
+    [InlineData("ms-settings:startupapps")]
+    [InlineData("https://example.com/")]
+    [InlineData("review/?ProductId=9PNK3KC7PLXK")]
+    public void ストア以外のURLはストアで開かずに例外にする(string url)
+    {
+        var ex = Assert.Throws<ArgumentException>(() => new ExplorerFolderLauncher().OpenStorePage(url));
 
         Assert.Equal("url", ex.ParamName);
     }

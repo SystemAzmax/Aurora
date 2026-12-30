@@ -40,14 +40,21 @@ internal sealed class ExplorerFolderLauncher : IFolderLauncher
         using Process? process = Process.Start(new ProcessStartInfo(filePath) { UseShellExecute = true });
     }
 
-    public void OpenWebPage(string url)
+    public void OpenWebPage(string url) => OpenUrl(url, "Web ページ", Uri.UriSchemeHttps, Uri.UriSchemeHttp);
+
+    public void OpenStorePage(string url) => OpenUrl(url, "Microsoft Store の画面", "ms-windows-store");
+
+    /// <summary>
+    /// URL を、その種類に関連付けられたアプリで開く。
+    /// シェルに渡すと、URL でない文字列はファイルやプログラムとして開かれるため、決めた種類の URL だけを受け付ける。
+    /// </summary>
+    private static void OpenUrl(string url, string target, params string[] schemes)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(url);
 
-        // シェルに渡すと、URL でない文字列はファイルやプログラムとして開かれるため、Web ページの URL だけを受け付ける
-        if (!Uri.TryCreate(url, UriKind.Absolute, out Uri? uri) || (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
+        if (!Uri.TryCreate(url, UriKind.Absolute, out Uri? uri) || !schemes.Contains(uri.Scheme))
         {
-            throw new ArgumentException($"Web ページの URL ではありません: {url}", nameof(url));
+            throw new ArgumentException($"{target}の URL ではありません: {url}", nameof(url));
         }
 
         using Process? process = Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });

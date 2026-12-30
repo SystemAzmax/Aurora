@@ -20,10 +20,23 @@ namespace WallpaperChanger.UI.Services
         private const string THIRD_PARTY_NOTICES_FILE_NAME = "ThirdPartyNotices.txt";
 
         /// <summary>
-        /// 使い方ガイド（docs/UserGuide.md、docs/UserGuide_ja.md）のあるフォルダーの URL。
-        /// 配布済みのアプリもこの URL を開くため、ガイドのファイルの名前と場所は変えない。
+        /// 使い方ガイド（docs/UserGuide.md、docs/UserGuide_ja.md）と
+        /// リリースノート（docs/ReleaseNotes.md、docs/ReleaseNotes_ja.md）のあるフォルダーの URL。
+        /// 配布済みのアプリもこの URL を開くため、これらのファイルの名前と場所は変えない。
         /// </summary>
-        private const string USER_GUIDE_BASE_URL = "https://github.com/SystemAzmax/Aurora/blob/master/docs";
+        private const string DOCUMENTS_BASE_URL = "https://github.com/SystemAzmax/Aurora/blob/master/docs";
+
+        /// <summary>
+        /// 開発者のアプリを紹介するページ（日本語）の URL。Windows 以外のアプリも紹介している。
+        /// 配布済みのアプリもこの URL を開くため、ページの場所は変えない。
+        /// </summary>
+        private const string APP_LIST_URL = "https://systemazmax.com/apps/";
+
+        /// <summary>Microsoft Store の発行元の表示名（Package.appxmanifest の PublisherDisplayName と同じ）。</summary>
+        private const string STORE_PUBLISHER_NAME = "あずま屋";
+
+        /// <summary>このアプリのストア ID。</summary>
+        private const string STORE_ID = "9PNK3KC7PLXK";
 
         /// <summary>
         /// 使用しているソフトウェアのライセンス表示のファイルのパスを取得します。
@@ -37,7 +50,27 @@ namespace WallpaperChanger.UI.Services
         /// 表示言語は、Windows の言語ではなく、アプリの設定の言語（<see cref="Localizer"/> が反映したもの）を使います。
         /// </summary>
         public static string UserGuideUrl =>
-            AppAboutInfo.CreateUserGuideUrl(USER_GUIDE_BASE_URL, Strings.Culture ?? CultureInfo.CurrentUICulture);
+            AppAboutInfo.CreateUserGuideUrl(DOCUMENTS_BASE_URL, DisplayCulture);
+
+        /// <summary>
+        /// 表示言語（日本語なら日本語版、それ以外なら英語版）のリリースノートの URL を取得します。
+        /// </summary>
+        public static string ReleaseNotesUrl =>
+            AppAboutInfo.CreateReleaseNotesUrl(DOCUMENTS_BASE_URL, DisplayCulture);
+
+        /// <summary>
+        /// 開発者のほかのアプリを紹介するページの URL を取得します。
+        /// 表示言語が日本語なら開発者のサイト、それ以外なら Microsoft Store の発行元のアプリの一覧です。
+        /// </summary>
+        public static string MoreAppsUrl =>
+            AppAboutInfo.CreateMoreAppsUrl(APP_LIST_URL, STORE_PUBLISHER_NAME, DisplayCulture);
+
+        /// <summary>
+        /// Microsoft Store の、このアプリの評価とレビューを書く画面の URL を取得します。
+        /// </summary>
+        public static string StoreReviewUrl => AppAboutInfo.CreateStoreReviewUrl(STORE_ID);
+
+        private static CultureInfo DisplayCulture => Strings.Culture ?? CultureInfo.CurrentUICulture;
 
         /// <summary>
         /// 表示言語のアプリ名を取得します。
