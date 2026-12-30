@@ -213,6 +213,33 @@ public sealed class SettingsWindowAccessibilityTests
     });
 
     [Fact]
+    public Task 続けて打ったり動かしたりしている間は保存せず止まってから一度だけ保存する() => WpfTestApplication.RunAsync(async () =>
+    {
+        var settings = new InMemorySettingsService();
+        using SettingsViewModel viewModel = CreateSettingsViewModel(settings: settings);
+        SettingsWindow window = SettingsWindowService.CreateWindow(viewModel);
+        await viewModel.InitializeCommand.ExecuteAsync(null);
+        await WpfTestApplication.FlushAsync();
+
+        // 次の入力でやめた前の待ちの続きは、あとから UI スレッドで動く。そのときに、待っている新しい入力を反映しない
+        foreach ((string interval, int gap) in ((string, int)[])[("4", 10), ("", 15), ("45", 20)])
+        {
+            GetIntervalInput(window).Text = interval;
+            FindLogicalDescendants(window).OfType<Slider>().Single().Value = gap;
+            await WpfTestApplication.FlushAsync();
+            Assert.Equal(0, settings.UpdateCount);
+            Assert.False(viewModel.HasIntervalError);
+        }
+
+        Time.Advance(SettingsViewModel.IntervalInputDelay);
+        await WpfTestApplication.FlushAsync();
+        Assert.Equal(45, settings.Current.IntervalMinutes);
+        Assert.Equal(20, settings.Current.GetMonitor(viewModel.SelectedMonitor!.Id).TileStyle.Gap);
+        Assert.Equal(2, settings.UpdateCount);
+        window.Close();
+    });
+
+    [Fact]
     public Task 打った直後に画面を閉じても切り替え間隔とマスの間隔を保存する() => WpfTestApplication.RunAsync(async () =>
     {
         var settings = new InMemorySettingsService();

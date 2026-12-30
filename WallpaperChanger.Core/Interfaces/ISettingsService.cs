@@ -16,7 +16,10 @@ public interface ISettingsService
     /// </summary>
     string? LoadWarning { get; }
 
-    /// <summary>設定が変更された（保存された）ときに発生する。</summary>
+    /// <summary>
+    /// 設定が変更された（保存された）ときに、保存した順に発生する。受け取る処理が終わるまで次の保存を始めないため、
+    /// その中で <see cref="UpdateAsync"/> の完了を待って止まってはいけない。
+    /// </summary>
     event EventHandler<AppSettings>? SettingsChanged;
 
     /// <summary>

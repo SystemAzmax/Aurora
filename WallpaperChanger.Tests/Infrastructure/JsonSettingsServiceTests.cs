@@ -1,4 +1,5 @@
-﻿using Microsoft.Extensions.Logging.Abstractions;
+﻿using System.Collections.Concurrent;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using WallpaperChanger.Core.Models;
 using WallpaperChanger.Core.Services;
@@ -289,6 +290,39 @@ public sealed class JsonSettingsServiceTests : IDisposable
         await sut.UpdateAsync(s => s.WithInterval(5), TestContext.Current.CancellationToken);
 
         Assert.Equal(5, received?.IntervalMinutes);
+    }
+
+    [Fact]
+    public async Task 保存を続けても変更の知らせは保存した順に届き終わる()
+    {
+        using JsonSettingsService sut = CreateSut();
+        using var releaseFirst = new ManualResetEventSlim();
+        var finished = new ConcurrentQueue<int>();
+        sut.SettingsChanged += (_, s) =>
+        {
+            // 起動して最初の知らせのように、1 回目だけ時間がかかる
+            if (s.IntervalMinutes == 5)
+            {
+                releaseFirst.Wait(TimeSpan.FromSeconds(10));
+            }
+
+            finished.Enqueue(s.IntervalMinutes);
+        };
+
+        Task first = Task.Run(() => sut.UpdateAsync(s => s.WithInterval(5)), TestContext.Current.CancellationToken);
+        while (sut.Current.IntervalMinutes != 5)
+        {
+            await Task.Delay(1, TestContext.Current.CancellationToken);
+        }
+
+        // 1 回目の知らせが終わる前に、2 回目の保存を始める。先に終わってしまうなら、その時間を与える
+        Task second = Task.Run(() => sut.UpdateAsync(s => s.WithInterval(10)), TestContext.Current.CancellationToken);
+        await Task.WhenAny(second, Task.Delay(300, TestContext.Current.CancellationToken));
+        releaseFirst.Set();
+        await Task.WhenAll(first, second);
+
+        Assert.Equal([5, 10], finished);
+        Assert.Equal(10, sut.Current.IntervalMinutes);
     }
 
     [Fact]

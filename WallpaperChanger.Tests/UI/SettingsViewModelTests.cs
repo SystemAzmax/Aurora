@@ -102,6 +102,43 @@ public sealed class SettingsViewModelTests : IDisposable
         Assert.Equal("2. Primary の設定を Left にコピーしました。", _sut.StatusMessage);
     }
 
+    [Theory]
+    [InlineData(TileStyle.DefaultGap)] // 2 台とも同じ間隔
+    [InlineData(12)]
+    public async Task マスの間隔を動かしてすぐほかのモニターの設定をコピーするとコピーした間隔になる(int sourceGap)
+    {
+        int before = await InitializeWithCopySourceAsync(sourceGap);
+
+        _sut.TileGap = 20;
+        await _sut.CopySettingsCommand.ExecuteAsync(null);
+        Assert.Equal(sourceGap, _sut.TileGap);
+        _time.Advance(SettingsViewModel.TileGapInputDelay * 2);
+
+        Assert.Equal(sourceGap, _settings.Current.GetMonitor("MON-P").TileStyle.Gap);
+        Assert.Equal(before + 1, _settings.UpdateCount);
+    }
+
+    [Fact]
+    public async Task 設定のコピーを保存している間に動かしたマスの間隔はコピーのあとに保存する()
+    {
+        await InitializeWithCopySourceAsync(12);
+        var copySave = new TaskCompletionSource();
+        var gapSave = new TaskCompletionSource();
+        _settings.BeforeUpdate = new Queue<Task>([copySave.Task, gapSave.Task]).Dequeue;
+
+        // コピーの保存が終わるまで、保存されている間隔は前のまま。その値に動かしても、コピーのあとでは変更になる
+        Task copying = _sut.CopySettingsCommand.ExecuteAsync(null);
+        _sut.TileGap = 20;
+        MoveTileGap(TileStyle.DefaultGap);
+        copySave.SetResult();
+        await copying;
+        Assert.Equal(12, _settings.Current.GetMonitor("MON-P").TileStyle.Gap);
+        gapSave.SetResult();
+
+        await WaitUntilAsync(() => _settings.Current.GetMonitor("MON-P").TileStyle.Gap == TileStyle.DefaultGap);
+        await WaitUntilAsync(() => _sut.TileGap == TileStyle.DefaultGap);
+    }
+
     [Fact]
     public async Task 設定を変えるとモニターの名前も記録する()
     {
@@ -919,6 +956,29 @@ public sealed class SettingsViewModelTests : IDisposable
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task 切り替え間隔の保存が終わる前に元の値へ戻しても最後の値を保存する(bool firstSaveFails)
+    {
+        await InitializeWithIntervalAsync(30);
+
+        await CompleteTwoSavesAsync(firstSaveFails, () =>
+        {
+            EnterInterval("45");
+            EnterInterval("30");
+        }, "切り替え間隔を 30 分 に変更しました。");
+
+        Assert.Equal(30, _settings.Current.IntervalMinutes);
+        Assert.False(_sut.HasIntervalError);
+
+        // 保存がすべて終わったあとは、元の値に戻しても保存し直さない
+        int saved = _settings.UpdateCount;
+        _sut.IntervalText = "45";
+        EnterInterval("30");
+        Assert.Equal(saved, _settings.UpdateCount);
+    }
+
+    [Theory]
     [InlineData(30)] // 前の数のままだと 30 時間で、範囲外のエラーになる
     [InlineData(10)] // 前の数のままだと 10 時間で保存される
     public async Task 数を打ってすぐ単位を変えると新しい組み合わせだけを保存する(int minutes)
@@ -1218,6 +1278,29 @@ public sealed class SettingsViewModelTests : IDisposable
         _sut.TileGap = 20;
         _time.Advance(SettingsViewModel.TileGapInputDelay);
         Assert.Equal(1, _settings.UpdateCount);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task マスの間隔の保存が終わる前に元の値へ戻しても最後の値を保存する(bool firstSaveFails)
+    {
+        await _sut.InitializeCommand.ExecuteAsync(null);
+
+        await CompleteTwoSavesAsync(firstSaveFails, () =>
+        {
+            MoveTileGap(20);
+            MoveTileGap(TileStyle.DefaultGap);
+        }, $"マスの間隔を {TileStyle.DefaultGap} px に変更しました。");
+
+        Assert.Equal(TileStyle.DefaultGap, _settings.Current.GetMonitor("MON-P").TileStyle.Gap);
+        Assert.Equal(TileStyle.DefaultGap, _sut.TileGap);
+
+        // 保存がすべて終わったあとは、元の値に戻しても保存し直さない
+        int saved = _settings.UpdateCount;
+        _sut.TileGap = 20;
+        MoveTileGap(TileStyle.DefaultGap);
+        Assert.Equal(saved, _settings.UpdateCount);
     }
 
     [Theory]
@@ -1577,6 +1660,44 @@ public sealed class SettingsViewModelTests : IDisposable
         await _settings.UpdateAsync(s => s.WithInterval(minutes), TestContext.Current.CancellationToken);
         await _sut.InitializeCommand.ExecuteAsync(null);
         return _settings.UpdateCount;
+    }
+
+    /// <summary>主モニターを選んだ状態で、マスの間隔だけを決めたもう 1 台をコピー元に選ぶ。それまでに保存した回数を返す。</summary>
+    private async Task<int> InitializeWithCopySourceAsync(int sourceGap)
+    {
+        await _settings.UpdateAsync(
+            s => s.WithMonitor(s.GetMonitor("MON-L").AddFolder(@"C:\Left") with { TileStyle = new TileStyle { Gap = sourceGap } }),
+            TestContext.Current.CancellationToken);
+        await _sut.InitializeCommand.ExecuteAsync(null);
+        _sut.SelectedCopySource = _sut.CopySources.Single(c => c.MonitorId == "MON-L");
+        return _settings.UpdateCount;
+    }
+
+    /// <summary>2 回の保存を始める操作をしてから、始めた順に保存を終わらせる。最後の保存の結果が出るまで待つ。</summary>
+    private async Task CompleteTwoSavesAsync(bool firstSaveFails, Action startSaves, string lastMessage)
+    {
+        var first = new TaskCompletionSource();
+        var second = new TaskCompletionSource();
+        int before = _settings.UpdateCount;
+        _settings.BeforeUpdate = new Queue<Task>([first.Task, second.Task]).Dequeue;
+
+        startSaves();
+        Assert.Equal(before, _settings.UpdateCount);
+
+        if (firstSaveFails)
+        {
+            first.SetException(new IOException("ディスクがいっぱいです"));
+            await WaitUntilAsync(() => _sut.IsStatusError);
+        }
+        else
+        {
+            first.SetResult();
+            await WaitUntilAsync(() => _settings.UpdateCount == before + 1);
+        }
+
+        second.SetResult();
+        await WaitUntilAsync(() => _sut.StatusMessage == lastMessage);
+        _settings.BeforeUpdate = null;
     }
 
     /// <summary>切り替え間隔のエラーが出るたびに記録する（消えたことは記録しない）。</summary>

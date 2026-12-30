@@ -59,41 +59,40 @@ internal sealed partial class JsonSettingsService : ISettingsService, IDisposabl
 
     public async Task LoadAsync(CancellationToken cancellationToken = default)
     {
-        AppSettings loaded;
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            loaded = await ReadAsync(cancellationToken).ConfigureAwait(false);
+            AppSettings loaded = await ReadAsync(cancellationToken).ConfigureAwait(false);
             Volatile.Write(ref _current, loaded);
+            SettingsChanged?.Invoke(this, loaded);
         }
         finally
         {
             _gate.Release();
         }
-
-        SettingsChanged?.Invoke(this, loaded);
     }
 
     public async Task UpdateAsync(Func<AppSettings, AppSettings> update, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(update);
 
-        AppSettings updated;
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            updated = update(Current).Normalize();
+            AppSettings updated = update(Current).Normalize();
 
             // 保存に失敗した場合はメモリ上の設定も変更しない
             await WriteAsync(updated, cancellationToken).ConfigureAwait(false);
             Volatile.Write(ref _current, updated);
+
+            // 次の保存を始める前に知らせる。先に始めると、続けて保存したときに知らせの順番が入れ替わり、
+            // 受け取る側（切り替えの間隔など）が前の設定に戻ることや、操作の結果が逆の順に表示されることがある
+            SettingsChanged?.Invoke(this, updated);
         }
         finally
         {
             _gate.Release();
         }
-
-        SettingsChanged?.Invoke(this, updated);
     }
 
     public async Task ExportAsync(string filePath, CancellationToken cancellationToken = default)

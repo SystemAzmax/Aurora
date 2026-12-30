@@ -58,6 +58,15 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
     /// <summary>終わっていない表示言語の保存の数。0 になったときに、選択を保存されている言語に合わせる。UI スレッドだけで使う。</summary>
     private int _pendingLanguageSaves;
+
+    /// <summary>
+    /// 終わっていない切り替え間隔の保存の数。保存が終わるまで <see cref="ISettingsService.Current"/> は前の値なので、
+    /// 0 でない間は、保存されている値と同じかどうかで保存を省かない。UI スレッドだけで使う。
+    /// </summary>
+    private int _pendingIntervalSaves;
+
+    /// <summary>終わっていないモニターの設定（マスの間隔など）の保存の数。使い方は <see cref="_pendingIntervalSaves"/> と同じ。</summary>
+    private int _pendingMonitorSaves;
     private bool _disposed;
 
     public SettingsViewModel(
@@ -906,6 +915,9 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
         WallpaperLayout oldLayout = _settingsService.Current.GetMonitor(monitor.Id).Layout;
         MonitorSettings from = _settingsService.Current.GetMonitor(source.MonitorId);
+
+        // 動かしたばかりのマスの間隔も、コピーした設定で置き換わる。あとから保存して、コピーした間隔を変えないようにする
+        _tileGapInput.Cancel();
         await UpdateMonitorSettingsAsync(monitor, m => m.WithSettingsFrom(from));
         string copied = Localizer.Format(Strings.SettingsCopiedFormat, source.Name, monitor.DisplayName);
         ShowInfo(copied);
@@ -1079,7 +1091,8 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     private void ApplyTileGap(int gap)
     {
         // 動かしてから元の値に戻したときは、保存も合成もし直さない
-        if (SelectedMonitor is { } monitor && _settingsService.Current.GetMonitor(monitor.Id).TileStyle.Gap != gap)
+        if (SelectedMonitor is { } monitor
+            && (_pendingMonitorSaves > 0 || _settingsService.Current.GetMonitor(monitor.Id).TileStyle.Gap != gap))
         {
             ChangeAppearance(
                 Strings.OperationChangeTileGap, m => m with { TileStyle = m.TileStyle with { Gap = Math.Clamp(gap, 0, TileStyle.MaxGap) } },
@@ -1350,14 +1363,23 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         int minutes = (int)totalMinutes;
 
         IntervalError = null;
-        if (minutes == _settingsService.Current.IntervalMinutes)
+        if (_pendingIntervalSaves == 0 && minutes == _settingsService.Current.IntervalMinutes)
         {
             return;
         }
 
         _ = ExecuteSafelyAsync(Strings.OperationSaveInterval, async () =>
         {
-            await _settingsService.UpdateAsync(s => s.WithInterval(minutes));
+            _pendingIntervalSaves++;
+            try
+            {
+                await _settingsService.UpdateAsync(s => s.WithInterval(minutes));
+            }
+            finally
+            {
+                _pendingIntervalSaves--;
+            }
+
             OnPropertyChanged(nameof(ScheduleStatusText));
             ShowInfo(Localizer.Format(Strings.IntervalChangedFormat, IntervalUnitOption.Format(TimeSpan.FromMinutes(minutes))));
         });
@@ -1637,8 +1659,16 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
     private async Task UpdateMonitorSettingsAsync(MonitorItemViewModel monitor, Func<MonitorSettings, MonitorSettings> update)
     {
-        // 接続していないときにも設定画面でどのモニターか分かるよう、名前も記録する
-        await _settingsService.UpdateAsync(s => s.WithMonitor(update(s.GetMonitor(monitor.Id)) with { DisplayName = monitor.DisplayName }));
+        _pendingMonitorSaves++;
+        try
+        {
+            // 接続していないときにも設定画面でどのモニターか分かるよう、名前も記録する
+            await _settingsService.UpdateAsync(s => s.WithMonitor(update(s.GetMonitor(monitor.Id)) with { DisplayName = monitor.DisplayName }));
+        }
+        finally
+        {
+            _pendingMonitorSaves--;
+        }
 
         // 保存している間にモニターの一覧を作り直すと、同じモニターでも別のオブジェクトになるため、ID で比べる
         if (string.Equals(SelectedMonitor?.Id, monitor.Id, StringComparison.OrdinalIgnoreCase))
