@@ -5,6 +5,8 @@ using WallpaperChanger.Core.Models;
 using WallpaperChanger.Tests.Fakes;
 using WallpaperChanger.UI.Interop;
 using WallpaperChanger.UI.Services;
+using WallpaperChanger.UI.ViewModels;
+using WallpaperChanger.UI.Views;
 
 namespace WallpaperChanger.Tests.UI;
 
@@ -33,9 +35,20 @@ public sealed class WindowPlacementTests
     }
 
     [Fact]
+    public Task 設定画面は表示する前に作業領域に収まる() => WpfTestApplication.RunAsync(() =>
+    {
+        using SettingsViewModel viewModel = SettingsWindowAccessibilityTests.CreateSettingsViewModel();
+        SettingsWindow window = SettingsWindowService.CreateWindow(viewModel);
+        window.Width = 20000;
+        window.Height = 20000;
+        AssertFitsWorkArea(window);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
     public Task 画面より大きいウィンドウは表示する前に作業領域に収まる() => WpfTestApplication.RunAsync(() =>
     {
-        // ウィンドウハンドルだけを作り、画面には出さない。最小の大きさも作業領域より大きくしておく
+        // 最小の大きさも作業領域より大きくしておく
         var window = new Window
         {
             Width = 20000,
@@ -45,6 +58,13 @@ public sealed class WindowPlacementTests
             WindowStartupLocation = WindowStartupLocation.CenterScreen,
         };
         WindowPlacement.KeepInWorkArea(window);
+        AssertFitsWorkArea(window);
+        return Task.CompletedTask;
+    });
+
+    /// <summary>ウィンドウハンドルだけを作り（画面には出さない）、作業領域と同じ大きさと位置になることを確かめる。</summary>
+    private static void AssertFitsWorkArea(Window window)
+    {
         try
         {
             IntPtr handle = new WindowInteropHelper(window).EnsureHandle();
@@ -60,7 +80,5 @@ public sealed class WindowPlacementTests
         {
             window.Close();
         }
-
-        return Task.CompletedTask;
-    });
+    }
 }

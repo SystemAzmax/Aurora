@@ -9,6 +9,7 @@ namespace WallpaperChanger.UI.Views;
 /// <remarks>
 /// WPF は、AutomationProperties.LiveSetting を付けても、変わったことを自動では知らせない。
 /// 知らせたい部品で、LiveSetting と一緒に、このプロパティを自分の文字にバインドして使う。
+/// スクリーン リーダーは部品の文字を読むため、このプロパティは、文字が画面に出てから変わるようにする。
 /// </remarks>
 public static class LiveRegion
 {

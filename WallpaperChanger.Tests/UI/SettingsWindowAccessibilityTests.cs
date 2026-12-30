@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
@@ -71,6 +72,58 @@ public sealed class SettingsWindowAccessibilityTests
         });
     });
 
+    [Fact]
+    public Task 切り替えの進み具合とそのあとに戻る前の結果は知らせない() => RunAsync((root, viewModel) =>
+    {
+        TextBlock status = GetStatus(root);
+        List<string?> notified = RecordNotifications(status);
+
+        viewModel.StatusMessage = "前の結果";
+        Assert.Equal(["前の結果"], notified);
+
+        viewModel.ChangeProgressText = "1 台目";
+        viewModel.ChangeProgressText = "2 台目";
+        Assert.Equal("2 台目", status.Text);
+        viewModel.ChangeProgressText = null;
+        Assert.Equal("前の結果", status.Text);
+        Assert.Equal(["前の結果"], notified);
+
+        viewModel.StatusMessage = "新しい結果";
+        Assert.Equal(["前の結果", "新しい結果"], notified);
+    });
+
+    [Fact]
+    public Task 切り替え中に出た結果は画面に出てから知らせる() => RunAsync((root, viewModel) =>
+    {
+        TextBlock status = GetStatus(root);
+        List<string?> notified = RecordNotifications(status);
+
+        // 切り替え中は画面に進み具合が出ているため、ここで知らせると、進み具合のほうが読まれる
+        viewModel.ChangeProgressText = "1 台目";
+        viewModel.StatusMessage = "切り替え中の結果";
+        Assert.Equal("1 台目", status.Text);
+        Assert.Empty(notified);
+
+        viewModel.ChangeProgressText = null;
+        Assert.Equal(["切り替え中の結果"], notified);
+    });
+
+    /// <summary>画面下部の、操作の結果とエラーを出す文字。</summary>
+    private static TextBlock GetStatus(FrameworkElement root) =>
+        FindLogicalDescendants(root).OfType<TextBlock>().Last(t => AutomationProperties.GetLiveSetting(t) == AutomationLiveSetting.Polite);
+
+    /// <summary>スクリーン リーダーに知らせる文字の変化を記録する。知らせる時点で、画面に同じ文字が出ていることも確かめる。</summary>
+    private static List<string?> RecordNotifications(TextBlock element)
+    {
+        var notified = new List<string?>();
+        DependencyPropertyDescriptor.FromProperty(LiveRegion.TextProperty, typeof(TextBlock)).AddValueChanged(element, (_, _) =>
+        {
+            Assert.Equal(element.Text, LiveRegion.GetText(element));
+            notified.Add(LiveRegion.GetText(element));
+        });
+        return notified;
+    }
+
     private static void AssertReadable(string name, string control)
     {
         Assert.False(string.IsNullOrWhiteSpace(name), $"名前がありません: {control}");
@@ -110,7 +163,7 @@ public sealed class SettingsWindowAccessibilityTests
         verify(root, viewModel);
     });
 
-    private static SettingsViewModel CreateSettingsViewModel()
+    internal static SettingsViewModel CreateSettingsViewModel()
     {
         var monitors = Substitute.For<IMonitorService>();
         monitors.GetMonitorsAsync(Arg.Any<CancellationToken>()).Returns([Left, Primary]);

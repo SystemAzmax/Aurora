@@ -31,13 +31,8 @@ internal sealed class SettingsWindowService(IServiceScopeFactory scopeFactory) :
         IServiceScope scope = _scopeFactory.CreateScope();
         var viewModel = scope.ServiceProvider.GetRequiredService<SettingsViewModel>();
 
-        // コードビハインドを持たないため、生成された InitializeComponent をここで呼び出す
-        var window = new SettingsWindow();
-        window.InitializeComponent();
-        window.Language = Localizer.CurrentXmlLanguage;
-        window.DataContext = viewModel;
+        SettingsWindow window = CreateWindow(viewModel);
         window.Closed += OnWindowClosed;
-        WindowPlacement.KeepInWorkArea(window);
 
         _scope = scope;
         _window = window;
@@ -48,6 +43,18 @@ internal sealed class SettingsWindowService(IServiceScopeFactory scopeFactory) :
     }
 
     public void Close() => _window?.Close();
+
+    /// <summary>設定画面を、表示する直前の状態まで作る。</summary>
+    internal static SettingsWindow CreateWindow(SettingsViewModel viewModel)
+    {
+        // コードビハインドを持たないため、生成された InitializeComponent をここで呼び出す
+        var window = new SettingsWindow();
+        window.InitializeComponent();
+        window.Language = Localizer.CurrentXmlLanguage;
+        window.DataContext = viewModel;
+        WindowPlacement.KeepInWorkArea(window);
+        return window;
+    }
 
     private void OnWindowClosed(object? sender, EventArgs e)
     {

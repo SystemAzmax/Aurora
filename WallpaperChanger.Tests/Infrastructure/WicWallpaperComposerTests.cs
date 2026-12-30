@@ -437,6 +437,19 @@ public sealed class WicWallpaperComposerTests : IDisposable
     }
 
     [Fact]
+    public async Task 合成画像の名前は地方時ではなくUTCの時刻で付ける()
+    {
+        // 地方時は UTC + 9 時間。夏時間の終わりで時計が戻っても、名前が重ならず、時刻の順のままになるようにする
+        _time.SetLocalTimeZone(TimeZoneInfo.CreateCustomTimeZone("UTC+9", TimeSpan.FromHours(9), "UTC+9", "UTC+9"));
+        string red = CreateImage("red.png", 64, 64, Colors.Red, new PngBitmapEncoder());
+
+        string output = await CreateSut().ComposeAsync(new("MON1", [red], 2, 2, 100, 100), TestContext.Current.CancellationToken);
+
+        string expected = _time.GetUtcNow().ToString("yyyyMMdd-HHmmss-fff", System.Globalization.CultureInfo.InvariantCulture);
+        Assert.EndsWith($"_{expected}.jpg", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task 名前の時刻が新しい前の版の合成画像があっても更新日時の古いものから削除する()
     {
         CancellationToken ct = TestContext.Current.CancellationToken;
