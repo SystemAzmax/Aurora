@@ -150,9 +150,36 @@ public sealed class SettingsWindowAccessibilityTests
         Assert.Equal([message, message], notified);
     });
 
+    [Fact]
+    public Task 切り替え間隔を範囲外の値にするたびに知らせる() => RunAsync((root, viewModel) =>
+    {
+        TextBlock error = GetLiveTexts(root)[0];
+        List<string?> notified = RecordNotifications(error);
+
+        viewModel.IntervalValue = 0;
+        Assert.Equal([Strings.IntervalOutOfRange], notified);
+
+        // 直した値も範囲外（25 時間）
+        viewModel.IntervalValue = 1500;
+        Assert.Equal([Strings.IntervalOutOfRange, Strings.IntervalOutOfRange], notified);
+
+        // 範囲内に直したら、エラーを消すだけで知らせない
+        viewModel.IntervalValue = 30;
+        Assert.Equal(string.Empty, error.Text);
+        Assert.Equal(2, notified.Count);
+    });
+
+    /// <summary>変わったことを知らせる文字。画面の上から、切り替え間隔のエラーと、画面下部の操作の結果。</summary>
+    private static TextBlock[] GetLiveTexts(FrameworkElement root)
+    {
+        TextBlock[] texts = [.. FindLogicalDescendants(root).OfType<TextBlock>()
+            .Where(t => AutomationProperties.GetLiveSetting(t) == AutomationLiveSetting.Polite)];
+        Assert.Equal(2, texts.Length);
+        return texts;
+    }
+
     /// <summary>画面下部の、操作の結果とエラーを出す文字。</summary>
-    private static TextBlock GetStatus(FrameworkElement root) =>
-        FindLogicalDescendants(root).OfType<TextBlock>().Last(t => AutomationProperties.GetLiveSetting(t) == AutomationLiveSetting.Polite);
+    private static TextBlock GetStatus(FrameworkElement root) => GetLiveTexts(root)[1];
 
     /// <summary>
     /// スクリーン リーダーに知らせる文字の変化を記録する。知らせる時点で、画面に同じ文字が出ていることも確かめる。

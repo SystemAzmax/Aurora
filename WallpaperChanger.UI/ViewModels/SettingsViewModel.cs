@@ -1286,6 +1286,8 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         long totalMinutes = (long)IntervalValue * SelectedIntervalUnit.MinutesPerUnit;
         if (totalMinutes is < AppSettings.MinIntervalMinutes or > AppSettings.MaxIntervalMinutes)
         {
+            // 範囲外の値を別の範囲外の値に変えても、同じ文になる。前の文をいったん消し、まだ範囲外であることをスクリーン リーダーに知らせる
+            IntervalError = null;
             IntervalError = Strings.IntervalOutOfRange;
             return;
         }
