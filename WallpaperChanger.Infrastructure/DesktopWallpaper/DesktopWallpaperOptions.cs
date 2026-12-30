@@ -11,4 +11,10 @@ public sealed class DesktopWallpaperOptions
     /// 大きな画像の設定には数秒かかることがあるため、余裕を持たせる。
     /// </summary>
     public TimeSpan CallTimeout { get; set; } = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// Windows がモニターの ID を空で返したときに、取り直すまでの待ち時間。
+    /// リモート接続の画面で、アプリの起動直後に空が返ったことがある。一時的なものなら取れるように、少し待って取り直す。
+    /// </summary>
+    public TimeSpan MonitorIdRetryDelay { get; set; } = TimeSpan.FromMilliseconds(500);
 }

@@ -23,6 +23,7 @@ public sealed class DesktopWallpaperIntegrationTests : IDisposable
         var sut = new DesktopWallpaperMonitorService(
             _comHost,
             new DisplayConfigDeviceInfoProvider(NullLogger<DisplayConfigDeviceInfoProvider>.Instance),
+            Options.Create(new DesktopWallpaperOptions()),
             NullLogger<DesktopWallpaperMonitorService>.Instance);
 
         IReadOnlyList<MonitorInfo> monitors = await sut.GetMonitorsAsync(TestContext.Current.CancellationToken);
@@ -49,6 +50,7 @@ public sealed class DesktopWallpaperIntegrationTests : IDisposable
         var monitorService = new DesktopWallpaperMonitorService(
             _comHost,
             new DisplayConfigDeviceInfoProvider(NullLogger<DisplayConfigDeviceInfoProvider>.Instance),
+            Options.Create(new DesktopWallpaperOptions()),
             NullLogger<DesktopWallpaperMonitorService>.Instance);
         var sut = new DesktopWallpaperService(_comHost);
         CancellationToken ct = TestContext.Current.CancellationToken;

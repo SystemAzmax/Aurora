@@ -241,6 +241,25 @@ public sealed class SettingsViewModelTests : IDisposable
         Assert.Contains("前の設定を引き継ぎ: Right", _sut.StatusMessage, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task モニターが1台も取れなくてもエラーにせず再検出で選べる()
+    {
+        // Windows がモニターの ID を返さない間は、一覧が空になる
+        _monitors.GetMonitorsAsync(Arg.Any<CancellationToken>()).Returns([]);
+        await _sut.InitializeCommand.ExecuteAsync(null);
+
+        Assert.Empty(_sut.Monitors);
+        Assert.Null(_sut.SelectedMonitor);
+        Assert.False(_sut.IsStatusError);
+
+        _monitors.GetMonitorsAsync(Arg.Any<CancellationToken>()).Returns([Left, Primary]);
+        await _sut.RefreshMonitorsCommand.ExecuteAsync(null);
+
+        Assert.Equal("MON-P", _sut.SelectedMonitor?.Id);
+        Assert.Equal([@"C:\Wallpapers"], _sut.Folders);
+        Assert.False(_sut.IsStatusError);
+    }
+
     // ---- 表示しない画像 ----
 
     [Fact]

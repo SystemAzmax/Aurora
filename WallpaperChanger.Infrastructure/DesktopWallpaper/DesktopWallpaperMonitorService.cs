@@ -1,5 +1,6 @@
 ﻿using System.ComponentModel;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using WallpaperChanger.Core.Interfaces;
 using WallpaperChanger.Core.Models;
 using WallpaperChanger.Infrastructure.DesktopWallpaper.Interop;
@@ -13,17 +14,21 @@ namespace WallpaperChanger.Infrastructure.DesktopWallpaper;
 internal sealed partial class DesktopWallpaperMonitorService(
     DesktopWallpaperComHost comHost,
     IDisplayDeviceInfoProvider displayDeviceInfoProvider,
+    IOptions<DesktopWallpaperOptions> options,
     ILogger<DesktopWallpaperMonitorService> logger) : IMonitorService
 {
+    /// <summary>モニターの ID が空で返る間に、一覧を取る回数の上限（最初の 1 回を含む）。</summary>
+    internal const int MaxAttempts = 5;
+
     private readonly DesktopWallpaperComHost _comHost = comHost ?? throw new ArgumentNullException(nameof(comHost));
     private readonly IDisplayDeviceInfoProvider _displayDeviceInfoProvider =
         displayDeviceInfoProvider ?? throw new ArgumentNullException(nameof(displayDeviceInfoProvider));
+    private readonly TimeSpan _retryDelay = (options ?? throw new ArgumentNullException(nameof(options))).Value.MonitorIdRetryDelay;
     private readonly ILogger<DesktopWallpaperMonitorService> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
     public async Task<IReadOnlyList<MonitorInfo>> GetMonitorsAsync(CancellationToken cancellationToken = default)
     {
-        IReadOnlyList<(uint Index, string Id, NativeRect Rect)> attached =
-            await _comHost.InvokeAsync(EnumerateAttachedMonitors, cancellationToken).ConfigureAwait(false);
+        IReadOnlyList<(uint Index, string Id, NativeRect Rect)> attached = await GetAttachedMonitorsAsync(cancellationToken).ConfigureAwait(false);
 
         IReadOnlyDictionary<string, DisplayDeviceInfo> displays = GetDisplayDevicesOrEmpty();
 
@@ -37,10 +42,36 @@ internal sealed partial class DesktopWallpaperMonitorService(
         ];
     }
 
-    private List<(uint Index, string Id, NativeRect Rect)> EnumerateAttachedMonitors(IDesktopWallpaper wallpaper)
+    /// <summary>
+    /// デスクトップに割り当てられているモニターを取得する。ID が空のモニターがあれば、少し待って取り直す。
+    /// 取り直しても空のままのモニターは、一覧から除く（設定も壁紙も ID で扱うため、どのモニターか分からないと何もできない）。
+    /// </summary>
+    private async Task<IReadOnlyList<(uint Index, string Id, NativeRect Rect)>> GetAttachedMonitorsAsync(CancellationToken cancellationToken)
+    {
+        for (int attempt = 1; ; attempt++)
+        {
+            (List<(uint Index, string Id, NativeRect Rect)> monitors, int withoutId) =
+                await _comHost.InvokeAsync(EnumerateAttachedMonitors, cancellationToken).ConfigureAwait(false);
+            if (withoutId == 0)
+            {
+                return monitors;
+            }
+
+            if (attempt == MaxAttempts)
+            {
+                LogMonitorsWithoutIdExcluded(withoutId, attempt);
+                return monitors;
+            }
+
+            await Task.Delay(_retryDelay, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private (List<(uint Index, string Id, NativeRect Rect)> Monitors, int WithoutId) EnumerateAttachedMonitors(IDesktopWallpaper wallpaper)
     {
         uint count = wallpaper.GetMonitorDevicePathCount();
         var monitors = new List<(uint, string, NativeRect)>((int)count);
+        int withoutId = 0;
 
         for (uint i = 0; i < count; i++)
         {
@@ -54,10 +85,16 @@ internal sealed partial class DesktopWallpaperMonitorService(
                 continue;
             }
 
+            if (string.IsNullOrWhiteSpace(id))
+            {
+                withoutId++;
+                continue;
+            }
+
             monitors.Add((i, id, rect));
         }
 
-        return monitors;
+        return (monitors, withoutId);
     }
 
     private IReadOnlyDictionary<string, DisplayDeviceInfo> GetDisplayDevicesOrEmpty()
@@ -100,6 +137,9 @@ internal sealed partial class DesktopWallpaperMonitorService(
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "デスクトップに割り当てられていないモニターを除外しました: {MonitorId} (HRESULT: 0x{HResult:X8})")]
     private partial void LogMonitorNotAttached(string monitorId, int hresult);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Windows が ID を返さないモニターを除外しました ({Count} 台、{Attempts} 回取得)")]
+    private partial void LogMonitorsWithoutIdExcluded(int count, int attempts);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "モニター名・解像度の取得に失敗したため既定の表示名を使用します")]
     private partial void LogDisplayInfoFailed(Exception exception);
