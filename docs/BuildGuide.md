@@ -115,7 +115,7 @@ NuGet パッケージを追加・更新したときや、.NET のランタイム
 - Windows Desktop ランタイム（WPF）の節は、`microsoft.windowsdesktop.app.runtime.win-x64` の `LICENSE` です。
 - パッケージにライセンスファイルが無い Microsoft.Extensions の各パッケージは、
   そのリポジトリ（dotnet/runtime）の LICENSE を `tools\notices\licenses\dotnet-runtime-LICENSE.TXT` に置いて、そこから取っています。
-  各パッケージに付属の `THIRD-PARTY-NOTICES.TXT` は .NET のものと同じ内容のため、付録 B で兼ねています。
+  各パッケージに付属の `THIRD-PARTY-NOTICES.TXT` は、.NET のものと同じか、それより古い版の同じ文書のため、付録 B で兼ねています。
 
 ## アイコンとパッケージ画像の作り直し
 

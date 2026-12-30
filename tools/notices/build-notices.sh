@@ -66,10 +66,10 @@ EOF
   emit_file "$DL/dotnet-runtime-LICENSE.TXT"
 
   section "4. .NET 10 (.NET Runtime) - MIT License"
-  emit_file "$P/microsoft.netcore.app.runtime.win-x64/10.0.13/LICENSE.TXT"
+  emit_file "$P/microsoft.netcore.app.runtime.win-x64/10.0.16/LICENSE.TXT"
 
   section "5. .NET 10 Windows Desktop Runtime (WPF) - MIT License"
-  emit_file "$P/microsoft.windowsdesktop.app.runtime.win-x64/10.0.13/LICENSE"
+  emit_file "$P/microsoft.windowsdesktop.app.runtime.win-x64/10.0.16/LICENSE"
 
   section "6. Windows SDK .NET Projection (Microsoft.Windows.SDK.NET.Ref 10.0.17763.57) - Microsoft Software License Terms"
   cat <<'EOF'
@@ -81,7 +81,7 @@ EOF
   section "付録 A. .NET Community Toolkit - ThirdPartyNotices.txt"
   emit_file "$P/communitytoolkit.mvvm/8.4.2/ThirdPartyNotices.txt"
 
-  # Microsoft.Extensions の各パッケージに付属の THIRD-PARTY-NOTICES.TXT も、これと同じ内容
+  # Microsoft.Extensions の各パッケージに付属の THIRD-PARTY-NOTICES.TXT は、これと同じか、これより古い版の同じ文書
   section "付録 B. .NET - THIRD-PARTY-NOTICES.TXT"
-  emit_file "$P/microsoft.netcore.app.runtime.win-x64/10.0.13/THIRD-PARTY-NOTICES.TXT"
+  emit_file "$P/microsoft.netcore.app.runtime.win-x64/10.0.16/THIRD-PARTY-NOTICES.TXT"
 } | sed 's/$/\r/' > "$OUT"  # Windows で開くファイルのため、改行を CRLF にして書き出す
