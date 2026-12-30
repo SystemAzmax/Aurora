@@ -78,6 +78,10 @@
   <data name="CopySettingsTitle" xml:space="preserve">
     <value>ほかのモニターの設定をコピー</value>
   </data>
+  <data name="CopySourceMissingFormat" xml:space="preserve">
+    <value>{0} の設定が無くなっていたため、コピーしませんでした。</value>
+    <comment>{0}: コピー元</comment>
+  </data>
   <data name="DetectMonitors" xml:space="preserve">
     <value>モニターを再検出</value>
   </data>

@@ -918,11 +918,22 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
         // コピー元の設定とコピー先の前のレイアウトは、終わっていない保存があっても新しい値になるよう、更新するときに読む
         WallpaperLayout oldLayout = default;
+        bool hasSource = false;
         await UpdateMonitorSettingsAsync(monitor, (settings, m) =>
         {
             oldLayout = m.Layout;
-            return m.WithSettingsFrom(settings.GetMonitor(source.MonitorId));
+
+            // 前の保存（設定の読み込みや、ほかのモニターへの引き継ぎなど）で無くなっていたら、空の設定で置き換えないよう、何も変えない
+            MonitorSettings from = settings.GetMonitor(source.MonitorId);
+            hasSource = from.HasFolderSettings;
+            return hasSource ? m.WithSettingsFrom(from) : m;
         });
+        if (!hasSource)
+        {
+            ShowError(Localizer.Format(Strings.CopySourceMissingFormat, source.Name));
+            return;
+        }
+
         string copied = Localizer.Format(Strings.SettingsCopiedFormat, source.Name, monitor.DisplayName);
         ShowInfo(copied);
 
@@ -1012,7 +1023,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         }
     }
 
-    partial void OnLayoutChanged(WallpaperLayout oldValue, WallpaperLayout newValue)
+    partial void OnLayoutChanged(WallpaperLayout value)
     {
         // 表示する一覧（モニター／マス／スパン）が切り替わるため、前の一覧での選択は解除する
         SelectedFolder = null;
@@ -1024,8 +1035,15 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
         _ = ExecuteSafelyAsync(Strings.OperationChangeLayout, async () =>
         {
-            await UpdateMonitorSettingsAsync(monitor, m => m with { Layout = newValue });
-            string switched = newValue switch
+            // 前のレイアウトは、更新するときに保存されている値を使う。画面の前の値は、保存に失敗したあとや、前の保存が終わる前は、
+            // 保存されている値（今の壁紙のレイアウト）と違うことがある
+            WallpaperLayout oldLayout = default;
+            await UpdateMonitorSettingsAsync(monitor, (_, m) =>
+            {
+                oldLayout = m.Layout;
+                return m with { Layout = value };
+            });
+            string switched = value switch
             {
                 WallpaperLayout.Grid2x2 => Strings.LayoutChangedGrid2x2,
                 WallpaperLayout.Grid4x4 => Strings.LayoutChangedGrid4x4,
@@ -1035,7 +1053,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
             ShowInfo(switched);
 
             // 次の定期実行を待たず、新しいレイアウトで表示し直す
-            await RedisplayAfterLayoutChangeAsync(monitor, oldValue, switched, redisplayAlways: false);
+            await RedisplayAfterLayoutChangeAsync(monitor, oldLayout, switched, redisplayAlways: false);
         });
     }
 

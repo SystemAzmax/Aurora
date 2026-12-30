@@ -159,6 +159,40 @@ public sealed class SettingsViewModelTests : IDisposable
         Assert.Equal(20, _sut.TileGap);
     }
 
+    [Theory]
+    [InlineData("引き継ぎ")]
+    [InlineData("読み込み")]
+    [InlineData("フォルダの削除")]
+    public async Task 前の保存でコピー元の設定が無くなったらコピーせずに知らせる(string previousSave)
+    {
+        await _settings.UpdateAsync(
+            s => s.WithMonitor(MonitorSettings.CreateDefault("MON-OLD").AddFolder(@"C:\Old") with { DisplayName = "Old Monitor" }),
+            TestContext.Current.CancellationToken);
+        await _sut.InitializeCommand.ExecuteAsync(null);
+        _sut.SelectedCopySource = _sut.CopySources.Single(c => c.MonitorId == "MON-OLD");
+
+        await CompleteTwoSavesAsync(firstSaveFails: false, () =>
+        {
+            _ = _settings.UpdateAsync(
+                s => previousSave switch
+                {
+                    "引き継ぎ" => s.MoveMonitor("MON-OLD", "MON-NEW"),
+                    "読み込み" => new AppSettings().WithMonitor(s.GetMonitor("MON-P")),
+                    _ => s.WithMonitor(s.GetMonitor("MON-OLD").RemoveFolder(@"C:\Old")),
+                }, TestContext.Current.CancellationToken);
+            _sut.CopySettingsCommand.Execute(null);
+        }, () => _sut.StatusMessage == "Old Monitor の設定が無くなっていたため、コピーしませんでした。");
+
+        Assert.True(_sut.IsStatusError);
+        MonitorSettings target = _settings.Current.GetMonitor("MON-P");
+        Assert.Equal([@"C:\Wallpapers"], target.Folders);
+        Assert.Equal((false, ImageSelectionMode.Sequential), (target.IncludeSubfolders, target.SelectionMode));
+        Assert.Equal([@"C:\Wallpapers"], _sut.Folders);
+        Assert.DoesNotContain(_sut.CopySources, c => c.MonitorId == "MON-OLD");
+        await _rotation.DidNotReceive().NextAsync(Arg.Any<string?>(), Arg.Any<CancellationToken>());
+        await _rotation.DidNotReceive().ReapplyAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
     [Fact]
     public async Task スパンに変えた保存が終わる前にコピーしてスパンから外れても残りのスパンのモニターを作り直す()
     {
@@ -1232,6 +1266,67 @@ public sealed class SettingsViewModelTests : IDisposable
 
         await _rotation.Received(1).NextAsync("MON-P", Arg.Any<CancellationToken>());
         await _rotation.Received(1).ReapplyAsync("MON-L", Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task スパンから外れる保存に失敗したあとに別のレイアウトを選んでも残りのスパンのモニターを作り直す()
+    {
+        _rotation.ReapplyAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Changed(Left));
+        await _settings.UpdateAsync(s => s
+            .WithMonitor(s.GetMonitor("MON-L") with { Layout = WallpaperLayout.Span })
+            .WithMonitor(s.GetMonitor("MON-P") with { Layout = WallpaperLayout.Span }) with
+        {
+            Span = new SpanSettings().AddFolder(@"D:\Panorama"),
+        }, TestContext.Current.CancellationToken);
+        await _sut.InitializeCommand.ExecuteAsync(null);
+        _settings.UpdateException = new IOException("ディスクがいっぱいです");
+        _sut.IsSingleImageLayout = true;
+        Assert.True(_sut.IsStatusError);
+        _settings.UpdateException = null;
+
+        // 画面の前のレイアウトは 1 枚表示でも、保存されているのはスパン
+        _sut.IsGridLayout = true;
+
+        Assert.Equal(WallpaperLayout.Grid2x2, _settings.Current.GetMonitor("MON-P").Layout);
+        await _rotation.Received(1).NextAsync("MON-P", Arg.Any<CancellationToken>());
+        await _rotation.Received(1).ReapplyAsync("MON-L", Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task スパンの設定のコピーを保存している間に別のレイアウトを選んでも残りのスパンのモニターを作り直す()
+    {
+        _rotation.ReapplyAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Changed(Left, Primary));
+        await _settings.UpdateAsync(s => s.WithMonitor(s.GetMonitor("MON-L").AddFolder(@"C:\Left") with { Layout = WallpaperLayout.Span }) with
+        {
+            Span = new SpanSettings().AddFolder(@"D:\Panorama"),
+        }, TestContext.Current.CancellationToken);
+        await _sut.InitializeCommand.ExecuteAsync(null);
+        _sut.SelectedCopySource = _sut.CopySources.Single(c => c.MonitorId == "MON-L");
+
+        await CompleteTwoSavesAsync(firstSaveFails: false, () =>
+        {
+            _sut.CopySettingsCommand.Execute(null);
+            _sut.IsGridLayout = true;
+        }, () => _sut.IsGridLayout && _settings.Current.GetMonitor("MON-P").Layout == WallpaperLayout.Grid2x2);
+
+        await _rotation.Received(1).ReapplyAsync("MON-P", Arg.Any<CancellationToken>()); // コピーでスパンに加わったとき
+        await _rotation.Received(1).ReapplyAsync("MON-L", Arg.Any<CancellationToken>()); // レイアウトを変えてスパンから外れたとき
+    }
+
+    [Fact]
+    public async Task レイアウトの保存に失敗したあとに元のレイアウトへ戻しても表示し直さない()
+    {
+        await _sut.InitializeCommand.ExecuteAsync(null);
+        _settings.UpdateException = new IOException("ディスクがいっぱいです");
+        _sut.IsGridLayout = true;
+        Assert.True(_sut.IsStatusError);
+        _settings.UpdateException = null;
+
+        // 壁紙は 1 枚表示のまま変わっていない
+        _sut.IsSingleImageLayout = true;
+
+        Assert.False(_sut.IsStatusError);
+        await _rotation.DidNotReceive().NextAsync(Arg.Any<string?>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

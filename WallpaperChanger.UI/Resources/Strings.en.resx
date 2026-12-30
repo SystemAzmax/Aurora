@@ -72,6 +72,9 @@
   <data name="CopySettingsTitle" xml:space="preserve">
     <value>Copy settings from another monitor</value>
   </data>
+  <data name="CopySourceMissingFormat" xml:space="preserve">
+    <value>Nothing was copied because the settings of {0} no longer exist.</value>
+  </data>
   <data name="DetectMonitors" xml:space="preserve">
     <value>Detect monitors</value>
   </data>
