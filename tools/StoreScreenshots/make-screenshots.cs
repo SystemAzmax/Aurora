@@ -14,7 +14,7 @@
 // 使い方（.NET 10 SDK のファイルベース実行）:
 //   dotnet run tools/StoreScreenshots/make-screenshots.cs -- <出力フォルダ> [--theme dark|light]
 //
-// 出力: <出力フォルダ>/ja-JP と <出力フォルダ>/en-US に、01～05 の PNG を作る。
+// 出力: <出力フォルダ>/ja-JP と <出力フォルダ>/en-US に、01～06 の PNG を作る。
 //       言語の文言の一部はプロセスの中で 1 回しか読まれないため、言語ごとに自分自身を起動し直して作る。
 // トレイのメニューは、描くために一瞬だけ画面の隅に開く。
 using System;
@@ -32,12 +32,14 @@ using System.Windows.Media.Effects;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using System.Windows.Threading;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using WallpaperChanger.Core.Interfaces;
 using WallpaperChanger.Core.Models;
 using WallpaperChanger.Core.Services;
+using WallpaperChanger.Infrastructure;
 using WallpaperChanger.UI;
 using WallpaperChanger.UI.Resources;
 using WallpaperChanger.UI.Services;
@@ -144,6 +146,7 @@ internal sealed class ScreenshotMaker(App app, string outDir, bool light, bool e
     private const string ForestFolder = Root + @"\Forest";
     private const string LakeFolder = Root + @"\Lakes";
     private const string SunsetFolder = Root + @"\Sunset";
+    private const string PortraitFolder = Root + @"\Portrait";
 
     private static readonly MonitorInfo Primary = new("MON-1", 0, "WQHD Monitor", new MonitorBounds(0, 0, 2560, 1440), 2560, 1440);
     private static readonly MonitorInfo Second = new("MON-2", 1, "Full HD Monitor", new MonitorBounds(2560, 180, 4480, 1260), 1920, 1080);
@@ -177,7 +180,27 @@ internal sealed class ScreenshotMaker(App app, string outDir, bool light, bool e
             Close(window);
         }
 
-        // ---- 2. 4 分割表示 ----
+        // ---- 2. 余白をぼかす（縦長の写真の 1 枚表示） ----
+        {
+            string current = Path.Combine(PortraitFolder, "portrait-01.jpg");
+            BitmapSource composite = await ComposeBlurredMarginsAsync(
+                WallpaperPainter.Paint(Scenes.Dusk(Terrain.Lake, 42, warm: true), 1440, 2560));
+            _images[current] = composite;
+            AppSettings settings = BaseSettings()
+                .WithMonitor(MonitorSettings.CreateDefault(Primary.Id).AddFolder(PortraitFolder) with
+                {
+                    SingleImageFit = ImageFit.FitWithBlur,
+                });
+            var window = await OpenSettingsAsync(settings, new() { [Primary.Id] = current, [Second.Id] = lake[1] });
+
+            // 写真と余白の境目が見えるよう、ウィンドウを細くして右に寄せる
+            window.Width = 860;
+            await FlushAsync();
+            Save("02-blurred-margins", Desktop(composite, WindowFrame(window, Strings.SettingsWindowTitle), 1270, 120));
+            Close(window);
+        }
+
+        // ---- 3. 4 分割表示 ----
         {
             string[] tiles = [aurora[1], forest[0], lake[0], sunset[0]];
             BitmapSource composite = ComposeGrid(tiles, 2, 2);
@@ -193,11 +216,11 @@ internal sealed class ScreenshotMaker(App app, string outDir, bool light, bool e
             {
                 vm.SelectedTile = vm.Tiles[1];
             });
-            Save("02-grid", Desktop(composite, WindowFrame(window, Strings.SettingsWindowTitle), 140, 120));
+            Save("03-grid", Desktop(composite, WindowFrame(window, Strings.SettingsWindowTitle), 140, 120));
             Close(window);
         }
 
-        // ---- 3. 16 分割表示とタスクトレイのメニュー ----
+        // ---- 4. 16 分割表示とタスクトレイのメニュー ----
         {
             // 4 × 4 のマスは、2 × 2 の区画ごとに左上・右上・左下・右下のフォルダから選ぶ
             string[][] quadrants = [aurora, forest, lake, sunset];
@@ -218,10 +241,10 @@ internal sealed class ScreenshotMaker(App app, string outDir, bool light, bool e
                 new CurrentWallpaper(Primary, new WallpaperSelection(WallpaperLayout.Grid4x4, tiles)),
                 new CurrentWallpaper(Second, WallpaperSelection.ForSingleImage(lake[1])),
             ]);
-            Save("03-tray-menu", Desktop(composite, menu, 0, 0, shadow: false));
+            Save("04-tray-menu", Desktop(composite, menu, 0, 0, shadow: false));
         }
 
-        // ---- 4. 切替設定とランダム設定 ----
+        // ---- 5. 切替設定とランダム設定 ----
         {
             string current = aurora[3];
             AppSettings settings = BaseSettings()
@@ -232,11 +255,11 @@ internal sealed class ScreenshotMaker(App app, string outDir, bool light, bool e
                 });
             var window = await OpenSettingsAsync(settings, new() { [Primary.Id] = current, [Second.Id] = lake[1] },
                 vm => vm.SelectedCopySource = vm.CopySources.FirstOrDefault(), scrollToTitle: Strings.ScheduleTitle);
-            Save("04-schedule", Desktop(_images[current], WindowFrame(window, Strings.SettingsWindowTitle), 620, 120));
+            Save("05-schedule", Desktop(_images[current], WindowFrame(window, Strings.SettingsWindowTitle), 620, 120));
             Close(window);
         }
 
-        // ---- 5. 表示しない画像・起動・設定の書き出し ----
+        // ---- 6. 表示しない画像・起動・設定の書き出し ----
         {
             string current = sunset[0];
             AppSettings settings = BaseSettings()
@@ -244,7 +267,7 @@ internal sealed class ScreenshotMaker(App app, string outDir, bool light, bool e
                 .AddExcludedImage(Path.Combine(LakeFolder, "lake-02.jpg"))
                 .AddExcludedImage(Path.Combine(SunsetFolder, "sunset-03.jpg"));
             var window = await OpenSettingsAsync(settings, new() { [Primary.Id] = current, [Second.Id] = lake[1] }, scrollToTitle: Strings.ExcludedImagesTitle, startWithWindows: true);
-            Save("05-options", Desktop(_images[current], WindowFrame(window, Strings.SettingsWindowTitle), 140, 120));
+            Save("06-options", Desktop(_images[current], WindowFrame(window, Strings.SettingsWindowTitle), 140, 120));
             Close(window);
         }
     }
@@ -560,6 +583,42 @@ internal sealed class ScreenshotMaker(App app, string outDir, bool light, bool e
         }
 
         return RenderVisual(visual, CanvasWidth, CanvasHeight, 1);
+    }
+
+    /// <summary>縦長の画像を、アプリ本体の合成（余白をぼかす表示方法）でモニターの大きさの 1 枚にする。</summary>
+    private static async Task<BitmapSource> ComposeBlurredMarginsAsync(BitmapSource portrait)
+    {
+        string folder = Directory.CreateTempSubdirectory("aurora-screenshots-").FullName;
+        try
+        {
+            string source = Path.Combine(folder, "portrait.png");
+            var encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(portrait));
+            using (FileStream stream = File.Create(source))
+            {
+                encoder.Save(stream);
+            }
+
+            await using ServiceProvider services = new ServiceCollection()
+                .AddLogging()
+                .AddWallpaperChangerInfrastructure(configureComposition: o => o.OutputDirectory = folder)
+                .BuildServiceProvider();
+            string output = await services.GetRequiredService<IWallpaperComposer>().ComposeAsync(new WallpaperCompositionRequest(
+                Primary.Id, [source], 1, 1, CanvasWidth, CanvasHeight, ImageFit.FitWithBlur));
+
+            // ファイルを消せるよう、開いたままにせずすべて読み込む
+            var composite = new BitmapImage();
+            composite.BeginInit();
+            composite.CacheOption = BitmapCacheOption.OnLoad;
+            composite.UriSource = new Uri(output);
+            composite.EndInit();
+            composite.Freeze();
+            return composite;
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
     }
 
     private static Color FromRgb(int rgb) => Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
