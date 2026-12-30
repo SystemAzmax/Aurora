@@ -202,7 +202,7 @@
     <value>{0} min</value>
   </data>
   <data name="IntervalOutOfRange" xml:space="preserve">
-    <value>Enter an interval between 1 minute and 24 hours.</value>
+    <value>Enter a whole number for an interval between 1 minute and 24 hours.</value>
   </data>
   <data name="IntervalRange" xml:space="preserve">
     <value>(1 minute to 24 hours)</value>

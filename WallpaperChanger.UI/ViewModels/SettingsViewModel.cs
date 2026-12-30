@@ -1,4 +1,5 @@
 ﻿using System.Collections.ObjectModel;
+using System.Globalization;
 using System.Windows.Markup;
 using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -94,7 +95,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         // 初期値の代入で変更ハンドラが保存処理を走らせないよう、読み込み中として扱う
         _isLoading = true;
         SelectedIntervalUnit = IntervalUnitOption.Minutes;
-        IntervalValue = AppSettings.DefaultIntervalMinutes;
+        IntervalText = FormatIntervalValue(AppSettings.DefaultIntervalMinutes);
         IncludeSubfolders = true;
         SelectedSingleImageFit = SingleImageFitOption.Windows;
         SelectedLanguage = LanguageOption.From(AppLanguage.System);
@@ -409,8 +410,11 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
     // ---- 切替設定 ----
 
+    /// <summary>
+    /// 切り替え間隔の入力。整数に直接バインドすると、整数に読めない入力は WPF の変換で止まり、エラーを出せないため、文字列で受ける。
+    /// </summary>
     [ObservableProperty]
-    public partial int IntervalValue { get; set; }
+    public partial string IntervalText { get; set; }
 
     [ObservableProperty]
     public partial IntervalUnitOption SelectedIntervalUnit { get; set; }
@@ -1271,7 +1275,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         });
     }
 
-    partial void OnIntervalValueChanged(int value) => ApplyInterval();
+    partial void OnIntervalTextChanged(string value) => ApplyInterval();
 
     partial void OnSelectedIntervalUnitChanged(IntervalUnitOption value) => ApplyInterval();
 
@@ -1282,11 +1286,11 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
             return;
         }
 
-        // int のまま掛けると大きな値で桁あふれし、範囲内の値に化けることがあるため long で計算する
-        long totalMinutes = (long)IntervalValue * SelectedIntervalUnit.MinutesPerUnit;
-        if (totalMinutes is < AppSettings.MinIntervalMinutes or > AppSettings.MaxIntervalMinutes)
+        // int のまま掛けると大きな値で桁あふれし、範囲内の値に化けることがあるため long で計算する。整数に読めなければ null
+        long? totalMinutes = (long?)ParseIntervalValue(IntervalText) * SelectedIntervalUnit.MinutesPerUnit;
+        if (totalMinutes is not (>= AppSettings.MinIntervalMinutes and <= AppSettings.MaxIntervalMinutes))
         {
-            // 範囲外の値を別の範囲外の値に変えても、同じ文になる。前の文をいったん消し、まだ範囲外であることをスクリーン リーダーに知らせる
+            // 正しくない値を別の正しくない値に変えても、同じ文になる。前の文をいったん消し、まだ正しくないことをスクリーン リーダーに知らせる
             IntervalError = null;
             IntervalError = Strings.IntervalOutOfRange;
             return;
@@ -1308,6 +1312,15 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         });
     }
 
+    /// <summary>切り替え間隔の入力を整数として読む。日本語入力のまま打った全角の数字も受け付ける。読めなければ null。</summary>
+    private static int? ParseIntervalValue(string text)
+    {
+        string halfWidth = string.Concat(text.Select(c => c is >= '０' and <= '９' ? (char)(c - '０' + '0') : c));
+        return int.TryParse(halfWidth, NumberStyles.Integer, CultureInfo.InvariantCulture, out int value) ? value : null;
+    }
+
+    private static string FormatIntervalValue(int value) => value.ToString(CultureInfo.InvariantCulture);
+
     // ---- 内部処理 ----
 
     private void LoadGlobalSettings()
@@ -1317,7 +1330,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         {
             (int value, IntervalUnitOption unit) = IntervalUnitOption.FromMinutes(_settingsService.Current.IntervalMinutes);
             SelectedIntervalUnit = unit;
-            IntervalValue = value;
+            IntervalText = FormatIntervalValue(value);
             IntervalError = null;
             IsPaused = _scheduler.IsPaused;
             SkipWhenFullScreen = _settingsService.Current.SkipConditions.WhenFullScreen;

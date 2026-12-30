@@ -387,7 +387,7 @@
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="{x:Static res:Strings.Interval}" VerticalAlignment="Center" Margin="0,0,12,0" />
                             <TextBox Width="88" HorizontalContentAlignment="Right" VerticalAlignment="Center"
-                                     Text="{Binding IntervalValue, UpdateSourceTrigger=PropertyChanged, Delay=600}"
+                                     Text="{Binding IntervalText, UpdateSourceTrigger=PropertyChanged, Delay=600}"
                                      AutomationProperties.Name="{x:Static res:Strings.Interval}"
                                      AutomationProperties.HelpText="{x:Static res:Strings.IntervalRange}" />
                             <ComboBox Width="100" Margin="8,0,0,0" VerticalAlignment="Center"

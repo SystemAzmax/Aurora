@@ -1,4 +1,5 @@
-﻿using Microsoft.Extensions.Logging.Abstractions;
+﻿using System.Globalization;
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using WallpaperChanger.Core.Interfaces;
 using WallpaperChanger.Core.Models;
@@ -309,7 +310,7 @@ public sealed class SettingsViewModelTests : IDisposable
         Assert.Equal([@"C:\Wallpapers"], _sut.Folders);
         Assert.False(_sut.IncludeSubfolders);
         Assert.True(_sut.IsSequentialSelection);
-        Assert.Equal(2, _sut.IntervalValue);
+        Assert.Equal("2", _sut.IntervalText);
         Assert.Equal(IntervalUnitOption.Hours, _sut.SelectedIntervalUnit);
         Assert.Equal(0, _settings.UpdateCount);
     }
@@ -497,7 +498,7 @@ public sealed class SettingsViewModelTests : IDisposable
             Arg.Any<CancellationToken>());
 
         // 画面も読み込んだ設定で表示し直す
-        Assert.Equal(45, _sut.IntervalValue);
+        Assert.Equal("45", _sut.IntervalText);
         Assert.Equal("MON-P", _sut.SelectedMonitor?.Id);
         Assert.Empty(_sut.Folders);
         Assert.Contains(_sut.CopySources, c => c.MonitorId == "MON-OTHER-PC" && !c.IsConnected);
@@ -819,18 +820,18 @@ public sealed class SettingsViewModelTests : IDisposable
         await _sut.InitializeCommand.ExecuteAsync(null);
 
         _sut.SelectedIntervalUnit = IntervalUnitOption.Minutes;
-        _sut.IntervalValue = 15;
+        _sut.IntervalText = "15";
         Assert.Equal(15, _settings.Current.IntervalMinutes);
         Assert.False(_sut.HasIntervalError);
 
         _sut.SelectedIntervalUnit = IntervalUnitOption.Hours;
         Assert.Equal(15 * 60, _settings.Current.IntervalMinutes);
 
-        _sut.IntervalValue = 25;
+        _sut.IntervalText = "25";
         Assert.True(_sut.HasIntervalError);
         Assert.Equal(15 * 60, _settings.Current.IntervalMinutes);
 
-        _sut.IntervalValue = 24;
+        _sut.IntervalText = "24";
         Assert.False(_sut.HasIntervalError);
         Assert.Equal(AppSettings.MaxIntervalMinutes, _settings.Current.IntervalMinutes);
     }
@@ -845,10 +846,45 @@ public sealed class SettingsViewModelTests : IDisposable
         await _sut.InitializeCommand.ExecuteAsync(null);
         _sut.SelectedIntervalUnit = IntervalUnitOption.Hours;
 
-        _sut.IntervalValue = hours;
+        _sut.IntervalText = hours.ToString(CultureInfo.InvariantCulture);
 
         Assert.True(_sut.HasIntervalError);
         Assert.Equal(120, _settings.Current.IntervalMinutes);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    [InlineData("abc")]
+    [InlineData("1.5")]
+    [InlineData("１．５")]
+    [InlineData("99999999999")] // int に収まらない値
+    public async Task 整数に読めない切り替え間隔はエラーを表示して保存しない(string text)
+    {
+        await _sut.InitializeCommand.ExecuteAsync(null);
+
+        _sut.IntervalText = text;
+
+        Assert.Equal(Strings.IntervalOutOfRange, _sut.IntervalError);
+        Assert.Equal(120, _settings.Current.IntervalMinutes);
+
+        // 保存してある値に戻すと、エラーが消える
+        _sut.IntervalText = "2";
+        Assert.False(_sut.HasIntervalError);
+        Assert.Equal(0, _settings.UpdateCount);
+    }
+
+    [Theory]
+    [InlineData("３")] // 日本語入力のまま打った全角の数字
+    [InlineData(" 3 ")]
+    public async Task 全角の数字と前後の空白のある切り替え間隔も保存する(string text)
+    {
+        await _sut.InitializeCommand.ExecuteAsync(null);
+
+        _sut.IntervalText = text;
+
+        Assert.False(_sut.HasIntervalError);
+        Assert.Equal(180, _settings.Current.IntervalMinutes);
     }
 
     [Fact]

@@ -151,22 +151,32 @@ public sealed class SettingsWindowAccessibilityTests
     });
 
     [Fact]
-    public Task 切り替え間隔を範囲外の値にするたびに知らせる() => RunAsync((root, viewModel) =>
+    public Task 切り替え間隔に正しくない値を入れるたびに知らせる() => RunAsync((root, _) =>
     {
         TextBlock error = GetLiveTexts(root)[0];
         List<string?> notified = RecordNotifications(error);
+        TextBox input = FindLogicalDescendants(root).OfType<TextBox>().Single(t => AutomationProperties.GetName(t) == Strings.Interval);
 
-        viewModel.IntervalValue = 0;
-        Assert.Equal([Strings.IntervalOutOfRange], notified);
+        // 範囲外の値、別の範囲外の値（25 時間）、小数、文字、空の順に直しても、毎回知らせる
+        string[] invalid = ["0", "1500", "1.5", "abc", ""];
+        for (int i = 0; i < invalid.Length; i++)
+        {
+            Enter(invalid[i]);
+            Assert.Equal(Strings.IntervalOutOfRange, error.Text);
+            Assert.Equal(Enumerable.Repeat(Strings.IntervalOutOfRange, i + 1), notified);
+        }
 
-        // 直した値も範囲外（25 時間）
-        viewModel.IntervalValue = 1500;
-        Assert.Equal([Strings.IntervalOutOfRange, Strings.IntervalOutOfRange], notified);
-
-        // 範囲内に直したら、エラーを消すだけで知らせない
-        viewModel.IntervalValue = 30;
+        // 正しい値に直したら、エラーを消すだけで知らせない
+        Enter("30");
         Assert.Equal(string.Empty, error.Text);
-        Assert.Equal(2, notified.Count);
+        Assert.Equal(invalid.Length, notified.Count);
+
+        // 打ち終わるのを待つ時間（Binding の Delay）を待たずに反映する
+        void Enter(string text)
+        {
+            input.Text = text;
+            input.GetBindingExpression(TextBox.TextProperty).UpdateSource();
+        }
     });
 
     /// <summary>変わったことを知らせる文字。画面の上から、切り替え間隔のエラーと、画面下部の操作の結果。</summary>

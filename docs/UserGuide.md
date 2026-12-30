@@ -107,7 +107,7 @@ Use "Previous wallpaper" and "Next wallpaper" to change the wallpaper of that mo
 
 | Item | Description |
 | --- | --- |
-| Change every | How often the wallpaper changes. Enter a number and a unit (min or hr), from 1 minute to 24 hours. The default is 30 minutes |
+| Change every | How often the wallpaper changes. Enter a whole number and a unit (min or hr), from 1 minute to 24 hours. The default is 30 minutes |
 | Don't change while a full-screen app is running | Waits during full-screen games, videos, and presentations, and changes after they end |
 | Don't change on battery power | Waits while a laptop or other PC is unplugged, and changes after it is plugged in |
 | Also use the main display's wallpaper for the lock screen | Each time the wallpaper changes, the lock screen shows the same image. Off by default |

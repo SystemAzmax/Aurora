@@ -225,7 +225,7 @@
     <comment>{0}: 分</comment>
   </data>
   <data name="IntervalOutOfRange" xml:space="preserve">
-    <value>切り替え間隔は 1 分～24 時間の範囲で指定してください。</value>
+    <value>切り替え間隔は、1 分～24 時間の範囲の整数で指定してください。</value>
   </data>
   <data name="IntervalRange" xml:space="preserve">
     <value>（1 分～24 時間）</value>
