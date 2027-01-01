@@ -4,6 +4,7 @@ English | [日本語](ReleaseNotes_ja.md)
 
 ## 1.3.0
 
+```text
 New features
 
 - Blurred margins: For the single-image layout, you can now choose "Fit with blurred margins" as the fit. It shows the whole photo without cropping and fills the margins with a blurred copy of it, so portrait photos from your phone fill a wide screen.
@@ -17,9 +18,11 @@ Improvements
 - Fixed an issue where automatic changes stopped after importing settings that were exported while the wallpaper was hidden.
 - In Settings, the buttons under App information now have the same width, and their text is no longer cut off in a small window. The version is also shown more simply.
 - Fixed other minor issues.
+```
 
 ## 1.2.0
 
+```text
 New features
 
 - HEIC and AVIF: You can now use HEIC and AVIF images, such as photos taken with an iPhone, as wallpapers. To read them, you need an extension from the Microsoft Store, such as "HEIF Image Extensions".
@@ -31,9 +34,11 @@ Improvements
 - Notifications now appear as Windows notifications and stay in the notification center.
 - Fixed an issue where "In order" could get stuck on an image that couldn't be shown.
 - Fixed other minor display issues.
+```
 
 ## 1.1.0
 
+```text
 New features
 
 - Hide wallpaper: Hide your wallpaper instantly from the tray menu or with Ctrl+Alt+H, leaving only the Windows background color. Wallpapers don't change automatically while hidden. Choose it again to show them.
@@ -47,7 +52,10 @@ Improvements
 - Improved stability with damaged images and folders that contain a very large number of images.
 - Kanji now display with Japanese glyphs, for example when the app is shown in Japanese on English Windows.
 - Fixed other minor issues.
+```
 
 ## 1.0.0
 
+```text
 Initial release.
+```
